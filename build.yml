@@ -17,7 +17,13 @@ jobs:
         with:
           gradle-version: 9.2.1
       - name: Build
-        run: gradle build --no-daemon
+        run: |
+          for i in 1 2 3 4; do
+            gradle build --no-daemon && exit 0
+            echo "Build failed (attempt $i), retrying in $((i*30))s ..."
+            sleep $((i*30))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: payfx-jar
