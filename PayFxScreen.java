@@ -97,6 +97,7 @@ public class PayFxScreen extends Screen {
         rows.add(action(">> STATISTICS & CHARTS <<", "open", () -> Minecraft.getInstance().setScreen(new HistoryScreen())));
         rows.add(action(">> AUCTION LIST (search) <<", "open", () -> Minecraft.getInstance().setScreen(new AuctionScreen())));
         rows.add(action(">> MOVE SCREEN ELEMENTS <<", "open", () -> Minecraft.getInstance().setScreen(new HudLayoutScreen())));
+        rows.add(action(">> TWITCH (viewers, chat) <<", "open", () -> Minecraft.getInstance().setScreen(new TwMenuScreen())));
         rows.add(action(">> TEXT EDITOR (own texts) <<", "open", () -> Minecraft.getInstance().setScreen(new TextEditorScreen())));
         rows.add(header("Payment effects"));
         rows.add(toggle("Effects (master switch)", () -> Cfg.effects, v -> Cfg.effects = v));

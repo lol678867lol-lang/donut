@@ -539,6 +539,8 @@ public class PayFx implements ClientModInitializer {
         KeyMapping openGui = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.payfx.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
 
+        TwitchHud.init(category);
+
         KeyMapping openStats = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.payfx.stats", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
 

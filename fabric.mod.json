@@ -3,7 +3,7 @@
   "id": "payfx",
   "version": "${version}",
   "name": "PayFX",
-  "description": "Effects when someone pays you - the bigger the amount, the bigger the effect. Includes pay warnings, auctions and a shortcut menu.",
+  "description": "Effects when someone pays you, pay warnings, auctions, profit statistics, plus a Twitch HUD (viewers, followers, chat).",
   "authors": ["User"],
   "license": "MIT",
   "environment": "client",
