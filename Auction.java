@@ -36,9 +36,27 @@ final class Auction {
     private static double lastMinutes;
     private static final Deque<ItemStack> QUEUE = new ArrayDeque<>();
     private static int lastBeep = -1;
+    private static long lastLabelSec = -1;
     private static double curValue;           // worth of the item being auctioned
     private static double pendingValue = -1;  // set with /auction value before an auction started
     private static final Map<String, Double> TOTALS = new LinkedHashMap<>();
+
+    static String timeLeftText() {
+        if (!active) return "-";
+        if (endAt <= 0) return "no limit";
+        long left = Math.max(0, endAt - System.currentTimeMillis()) / 1000;
+        return String.format("%d:%02d", left / 60, left % 60);
+    }
+
+    static String leaderName() {
+        if (!active) return "-";
+        List<Map.Entry<String, Double>> r = ranking();
+        return r.isEmpty() ? "no bids" : r.get(0).getKey() + " " + PayFx.fmt(r.get(0).getValue());
+    }
+
+    static String itemName() {
+        return active ? item.getHoverName().getString() : "-";
+    }
 
     static boolean active() {
         return active;
@@ -66,7 +84,12 @@ final class Auction {
 
     private static void label() {
         if (entity == null) return;
-        entity.setCustomName(Component.literal(item.getHoverName().getString() + "  |  " + leaderText())
+        String time = "";
+        if (endAt > 0) {
+            long left = Math.max(0, endAt - System.currentTimeMillis()) / 1000;
+            time = String.format("  |  %d:%02d", left / 60, left % 60);
+        }
+        entity.setCustomName(Component.literal(item.getHoverName().getString() + "  |  " + leaderText() + time)
                 .withStyle(Style.EMPTY.withColor(0xFFD166)));
         entity.setCustomNameVisible(true);
     }
@@ -210,6 +233,11 @@ final class Auction {
         if (entity != null) {
             entity.setPos(pos.x, pos.y, pos.z);
             entity.setDeltaMovement(Vec3.ZERO);
+            long sec = endAt > 0 ? (endAt - System.currentTimeMillis()) / 1000 : -1;
+            if (sec != lastLabelSec) {
+                lastLabelSec = sec;
+                label(); // refresh the countdown above the item
+            }
         }
     }
 
@@ -217,23 +245,25 @@ final class Auction {
         if (!active || !Cfg.auctionShow) return;
         int W = mc.getWindow().getGuiScaledWidth();
         List<Map.Entry<String, Double>> r = ranking();
-        int y = 6;
+        boolean cust = HudPos.custom(HudPos.AUCTION);
+        int ax = HudPos.x(HudPos.AUCTION, 0);
+        int y = HudPos.y(HudPos.AUCTION, 6);
         String head = "AUCTION: " + item.getHoverName().getString() + (curValue > 0 ? "  (worth " + PayFx.fmt(curValue) + ")" : "");
         if (endAt > 0) {
             long left = Math.max(0, endAt - System.currentTimeMillis()) / 1000;
             head += String.format("  [%d:%02d]", left / 60, left % 60);
         }
         if (!QUEUE.isEmpty()) head += "  (+" + QUEUE.size() + " waiting)";
-        g.drawString(mc.font, head, W - mc.font.width(head) - 6, y, 0xFFFFD166);
+        g.drawString(mc.font, head, cust ? ax : W - mc.font.width(head) - 6, y, 0xFFFFD166);
         y += 11;
         if (r.isEmpty()) {
             String s = "no bids yet";
-            g.drawString(mc.font, s, W - mc.font.width(s) - 6, y, 0xFFB8B8C8);
+            g.drawString(mc.font, s, cust ? ax : W - mc.font.width(s) - 6, y, 0xFFB8B8C8);
             return;
         }
         for (int i = 0; i < Math.min(5, r.size()); i++) {
             String s = (i == 0 ? "> " : (i + 1) + ". ") + r.get(i).getKey() + "  " + PayFx.fmt(r.get(i).getValue());
-            g.drawString(mc.font, s, W - mc.font.width(s) - 6, y, i == 0 ? 0xFF66FF99 : 0xFFFFFFFF);
+            g.drawString(mc.font, s, cust ? ax : W - mc.font.width(s) - 6, y, i == 0 ? 0xFF66FF99 : 0xFFFFFFFF);
             y += 10;
         }
     }

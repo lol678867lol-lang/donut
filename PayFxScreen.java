@@ -22,6 +22,8 @@ public class PayFxScreen extends Screen {
     private static final int ROW = 18, W = 300, TOP = 36;
     private static final double[] AMOUNTS = {100e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6, 25e6, 50e6, 100e6, 250e6, 500e6, 1e9, 2e9, 5e9, 10e9};
     private static final double[] TAX = {0, 1, 2, 3, 4, 5, 7.5, 10, 12.5, 15, 20, 25, 30};
+    private static final double[] GOALS = {0, 10e6, 50e6, 100e6, 250e6, 500e6, 1e9, 5e9, 10e9};
+    private static final double[] INTENS = {0.25, 0.5, 1, 1.5, 2};
     private static final double[] COUNTS = {3, 5, 8, 10};
     private static final double[] SNIPE = {0, 5, 10, 20, 30, 60};
     private static final double[] MINUTES = {0, 1, 2, 3, 5, 10, 15, 30, 60};
@@ -94,11 +96,21 @@ public class PayFxScreen extends Screen {
         super(Component.literal("PayFX"));
         rows.add(action(">> STATISTICS & CHARTS <<", "open", () -> Minecraft.getInstance().setScreen(new HistoryScreen())));
         rows.add(action(">> AUCTION LIST (search) <<", "open", () -> Minecraft.getInstance().setScreen(new AuctionScreen())));
+        rows.add(action(">> MOVE SCREEN ELEMENTS <<", "open", () -> Minecraft.getInstance().setScreen(new HudLayoutScreen())));
+        rows.add(action(">> TEXT EDITOR (own texts) <<", "open", () -> Minecraft.getInstance().setScreen(new TextEditorScreen())));
         rows.add(header("Payment effects"));
         rows.add(toggle("Effects (master switch)", () -> Cfg.effects, v -> Cfg.effects = v));
         rows.add(toggle("Sounds", () -> Cfg.sounds, v -> Cfg.sounds = v));
         rows.add(toggle("Screen flash", () -> Cfg.flash, v -> Cfg.flash = v));
         rows.add(toggle("Camera shake (Crazy)", () -> Cfg.shake, v -> Cfg.shake = v));
+        rows.add(stepper("Effect intensity (particles)", INTENS, () -> Cfg.intensity, v -> Cfg.intensity = v, d -> (int) (d * 100) + "%"));
+        rows.add(header("Test effects (click to preview)"));
+        String[] tn = {"Small", "Medium", "Large", "Huge", "Crazy"};
+        double[] ta = {1e6, 10e6, 100e6, 500e6, 2e9};
+        for (int i = 0; i < tn.length; i++) {
+            final double amt = ta[i];
+            rows.add(action("Test: " + tn[i], PayFx.fmt(amt), () -> PayFx.trigger(Minecraft.getInstance(), "TestPlayer", amt)));
+        }
         rows.add(header("Tiers: amount above which the tier applies"));
         String[] names = {"Small", "Medium", "Large", "Huge", "Crazy"};
         for (int i = 0; i < 5; i++) {
@@ -119,8 +131,10 @@ public class PayFxScreen extends Screen {
         rows.add(toggle("Announce leader in chat", () -> Cfg.auctionSay, v -> Cfg.auctionSay = v));
         rows.add(stepper("Anti-sniping (extend on late bid)", SNIPE, () -> Cfg.auctionSnipe, v -> Cfg.auctionSnipe = v, d -> d == 0 ? "off" : (int) (double) d + " s"));
         rows.add(header("Profit & statistics"));
-        rows.add(stepper("Tax on income", TAX, () -> Cfg.taxPercent, v -> Cfg.taxPercent = v, d -> d + "%"));
+        rows.add(stepper("Tax on income (received)", TAX, () -> Cfg.taxPercent, v -> Cfg.taxPercent = v, d -> d + "%"));
+        rows.add(stepper("Tax on sent payments (/pay)", TAX, () -> Cfg.payTaxPercent, v -> Cfg.payTaxPercent = v, d -> d + "%"));
         rows.add(toggle("Show session profit on screen", () -> Cfg.profitHud, v -> Cfg.profitHud = v));
+        rows.add(stepper("Daily profit goal (bar on screen)", GOALS, () -> Cfg.goal, v -> Cfg.goal = v, d -> d == 0 ? "off" : PayFx.fmt(d)));
         rows.add(new Row("Pay list on screen (last 5)") {
             String value() {
                 return switch (Cfg.payListMode) {
@@ -204,36 +218,113 @@ public class PayFxScreen extends Screen {
         scroll = Math.max(-max, Math.min(0, scroll));
     }
 
+    private final long openedAt = System.currentTimeMillis();
+
+    private static int lerp(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int gg = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (gg << 8) | bl;
+    }
+
+    /** Slowly moving gold <-> violet accent colour. */
+    private static int accent(double phase) {
+        float t = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 900.0 + phase));
+        return lerp(0xFFD166, 0xB06CFF, t);
+    }
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
-        g.fillGradient(0, 0, width, height, 0xA0050510, 0xD0140A28);
+        float fade = Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f);
+        g.fillGradient(0, 0, width, height, ((int) (fade * 170) << 24) | 0x050510, ((int) (fade * 225) << 24) | 0x140A28);
         clampScroll();
         x0 = (width - W) / 2;
+        int listBottom = height - 80;
+
+        // card behind the list
+        g.fill(x0 - 6, TOP - 6, x0 + W + 6, listBottom + 2, accent(0) & 0x40FFFFFF | 0x40000000);
+        g.fill(x0 - 5, TOP - 5, x0 + W + 5, listBottom + 1, 0xE00C0C16);
+
         int y = TOP + (int) scroll;
+        int idx = 0;
         for (Row r : rows) {
-            if (y + ROW > TOP - 4 && y < height - 80) {
+            if (y + ROW > TOP - 4 && y < listBottom) {
+                int top = Math.max(y, TOP - 4), bot = Math.min(y + ROW, listBottom);
                 if (r.header()) {
-                    g.fill(x0, y + 2, x0 + W, y + ROW, 0xFF2A1A4A);
-                    g.drawString(font, r.label(), x0 + 6, y + 6, 0xFFFFD166);
+                    g.fill(x0, y + 3, x0 + W, y + ROW - 1, 0xFF22163F);
+                    g.fill(x0, y + 3, x0 + 3, y + ROW - 1, accent(idx * 0.7));
+                    g.drawString(font, r.label().toUpperCase(), x0 + 9, y + 6, 0xFFFFD166);
                 } else {
-                    boolean hov = mx >= x0 && mx < x0 + W && my >= y && my < y + ROW - 1;
-                    g.fill(x0, y, x0 + W, y + ROW - 1, hov ? 0xFF1E1E2C : 0xFF14141E);
-                    g.drawString(font, r.label(), x0 + 8, y + 5, 0xFFFFFFFF);
                     String v = r.value();
-                    g.drawString(font, v, x0 + W - 8 - font.width(v), y + 5, r.color());
+                    boolean hov = mx >= x0 && mx < x0 + W && my >= Math.max(y, TOP - 4) && my < Math.min(y + ROW - 1, listBottom);
+                    boolean big = r.label().startsWith(">>");
+                    if (big) {
+                        int c1 = hov ? 0xFF6A3FC0 : 0xFF4A2A90, c2 = hov ? 0xFFB07A20 : 0xFF8A5A10;
+                        g.fillGradient(x0, y, x0 + W, y + ROW - 1, c1, c2);
+                        String t = r.label().replace(">>", "").replace("<<", "").trim();
+                        g.drawString(font, t, x0 + (W - font.width(t)) / 2, y + 5, 0xFFFFFFFF);
+                    } else {
+                        g.fill(x0, y, x0 + W, y + ROW - 1, hov ? 0xFF20202F : 0xFF14141E);
+                        if (hov) g.fill(x0, y, x0 + 2, y + ROW - 1, accent(idx * 0.3));
+                        g.drawString(font, r.label(), x0 + 9, y + 5, 0xFFE8E8F4);
+                        if (v.equals("ON") || v.equals("OFF")) {
+                            boolean on = v.equals("ON");
+                            int px = x0 + W - 34, py = y + 4;
+                            g.fill(px, py, px + 26, py + 10, on ? 0xFF2E9A55 : 0xFF5A2A2A);
+                            g.fill(on ? px + 16 : px + 1, py + 1, on ? px + 25 : px + 10, py + 9, 0xFFFFFFFF);
+                        } else if (v.startsWith("<")) {
+                            String mid = v.substring(1, v.length() - 1).trim();
+                            boolean leftHalf = mx < x0 + W - 70;
+                            int rx = x0 + W - 8;
+                            g.drawString(font, ">", rx - font.width(">"), y + 5, hov && !leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
+                            int mrx = rx - font.width(">") - 6;
+                            g.drawString(font, mid, mrx - font.width(mid), y + 5, 0xFFFFFFFF);
+                            g.drawString(font, "<", mrx - font.width(mid) - 6 - font.width("<"), y + 5, hov && leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
+                        } else if (!v.isEmpty()) {
+                            int bw = font.width(v) + 12;
+                            int bxx = x0 + W - 8 - bw;
+                            g.fill(bxx, y + 2, bxx + bw, y + ROW - 3, hov ? 0xFF3A2A66 : 0xFF2A1A4A);
+                            g.drawString(font, v, bxx + 6, y + 5, r.color());
+                        }
+                    }
                 }
             }
             y += ROW;
+            idx++;
         }
-        g.fill(0, 0, width, TOP - 6, 0xE00A0A14);
-        g.fill(0, height - 80, width, height, 0xF00A0A14);
+
+        // scrollbar
+        int viewH = listBottom - TOP;
+        int total = contentH();
+        if (total > viewH) {
+            int barH = Math.max(14, viewH * viewH / total);
+            double maxScroll = total - viewH + 10;
+            int barY = TOP + (int) ((-scroll / maxScroll) * (viewH - barH));
+            g.fill(x0 + W + 2, TOP, x0 + W + 4, listBottom, 0xFF1A1A28);
+            g.fill(x0 + W + 2, barY, x0 + W + 4, barY + barH, accent(0));
+        }
+
+        // header + footer
+        g.fillGradient(0, 0, width, TOP - 6, 0xF00A0A14, 0xC00A0A14);
+        g.fill(0, TOP - 7, width, TOP - 6, accent(0));
+        g.fill(0, listBottom + 2, width, height, 0xF00A0A14);
+        g.fill(0, listBottom + 2, width, listBottom + 3, accent(1.5));
         g.drawString(font, "Auction house window title (part of the title, e.g. auction)", x0, height - 76, 0xFFB8B8C8);
         g.drawString(font, "Payment pattern (regex with name / num / suf)" + (rxOk ? "" : "  - INVALID"), x0, height - 50, rxOk ? 0xFFB8B8C8 : 0xFFFF6A6A);
         ahBox.render(g, mx, my, delta);
         rxBox.render(g, mx, my, delta);
+
         String title = "P A Y F X";
-        g.drawString(font, title, (width - font.width(title)) / 2, 12, 0xFFFFD166);
-        String hint = "Click: toggle or change value (left of value = lower, right = higher)   Mouse wheel: scroll   ESC: close";
+        int tx = (width - font.width(title)) / 2;
+        for (int i = 0; i < title.length(); i++) {
+            String ch = title.substring(i, i + 1);
+            g.drawString(font, ch, tx, 10, accent(i * 0.5));
+            tx += font.width(ch);
+        }
+        String sub = "Payment effects, auctions & profit tracker";
+        g.drawString(font, sub, (width - font.width(sub)) / 2, 22, 0xFF7A7A90);
+        String hint = "Click a row: switch / change value (left of value = lower, right = higher)   Wheel: scroll   C / ESC: close";
         g.drawString(font, hint, (width - font.width(hint)) / 2, height - 14, 0xFF7A7A90);
     }
 

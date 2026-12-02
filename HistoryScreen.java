@@ -64,7 +64,9 @@ public class HistoryScreen extends Screen {
             g.drawString(font, TABS[i], x + (tabW - 2 - font.width(TABS[i])) / 2, 26, sel ? 0xFFFFFFFF : 0xFFB8B8C8);
         }
 
-        int top = 46;
+        g.fill(tx - 6, 42, tx + tw + 6, height - 36, 0x40FFD166);
+        g.fill(tx - 5, 43, tx + tw + 5, height - 37, 0xE00C0C16);
+        int top = 48;
         switch (tab) {
             case 0 -> overview(g, top, mx, my);
             case 1 -> charts(g, top, mx, my);
@@ -95,7 +97,8 @@ public class HistoryScreen extends Screen {
         int colW = (tw - 110) / 4;
         g.fill(tx, top, tx + tw, top + 12, 0xFF2A1A4A);
         for (int c = 0; c < 4; c++) right(g, heads[c], tx + 110 + colW * (c + 1) - 4, top + 2, 0xFFFFD166);
-        String[] labels = {"Income (received)", "Tax lost (" + trim(Cfg.taxPercent) + "%)", "Income after tax", "Expenses (sent)", "PROFIT / LOSS"};
+        String[] labels = {"Income (received)", "Tax on income (" + trim(Cfg.taxPercent) + "%)", "Income after tax", "Expenses (sent)",
+                "Tax on sent (" + trim(Cfg.payTaxPercent) + "%)", "PROFIT / LOSS"};
         for (int r = 0; r < labels.length; r++) {
             int y = top + 16 + r * 12;
             boolean last = r == labels.length - 1;
@@ -103,15 +106,17 @@ public class HistoryScreen extends Screen {
             g.drawString(font, labels[r], tx + 4, y, last ? 0xFFFFFFFF : 0xFFB8B8C8);
             for (int c = 0; c < 4; c++) {
                 double inc = History.sum(true, since[c]);
-                double tax = History.tax(since[c]);
+                double itax = History.incomeTax(since[c]);
+                double stax = History.sentTax(since[c]);
                 double exp = History.sum(false, since[c]);
-                double net = inc - tax - exp;
+                double net = inc - itax - exp - stax;
                 int rx = tx + 110 + colW * (c + 1) - 4;
                 switch (r) {
                     case 0 -> right(g, PayFx.fmt(inc), rx, y, 0xFFFFFFFF);
-                    case 1 -> right(g, "-" + PayFx.fmt(tax), rx, y, 0xFFFFAA44);
-                    case 2 -> right(g, PayFx.fmt(inc - tax), rx, y, 0xFFFFFFFF);
+                    case 1 -> right(g, "-" + PayFx.fmt(itax), rx, y, 0xFFFFAA44);
+                    case 2 -> right(g, PayFx.fmt(inc - itax), rx, y, 0xFFFFFFFF);
                     case 3 -> right(g, "-" + PayFx.fmt(exp), rx, y, 0xFFFF6A6A);
+                    case 4 -> right(g, "-" + PayFx.fmt(stax), rx, y, 0xFFFFAA44);
                     default -> right(g, PayFx.fmtSigned(net), rx, y, net >= 0 ? 0xFF66FF99 : 0xFFFF4D4D);
                 }
             }
@@ -152,7 +157,7 @@ public class HistoryScreen extends Screen {
             long from = History.dayStart(6 - i), to = i == 6 ? Long.MAX_VALUE : History.dayStart(5 - i);
             inc[i] = History.sumBetween(true, from, to);
             exp[i] = History.sumBetween(false, from, to);
-            tax[i] = inc[i] * Cfg.taxPercent / 100.0;
+            tax[i] = History.taxBetween(from, to);
             max = Math.max(max, Math.max(inc[i], exp[i]));
             maxTax = Math.max(maxTax, tax[i]);
         }
@@ -171,7 +176,7 @@ public class HistoryScreen extends Screen {
         g.fill(tx + 6, base, tx + tw - 6, base + 1, 0xFF3A3A55);
 
         int top2 = base + 18;
-        g.drawString(font, "Tax lost per day (" + trim(Cfg.taxPercent) + "%)", tx + 4, top2, 0xFFFFD166);
+        g.drawString(font, "Tax lost per day (income " + trim(Cfg.taxPercent) + "% + sent " + trim(Cfg.payTaxPercent) + "%)", tx + 4, top2, 0xFFFFD166);
         int base2 = top2 + 12 + half;
         int bw2 = Math.min(44, (tw - 20) / 7 - 6);
         double totalTax = 0;

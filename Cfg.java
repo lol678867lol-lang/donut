@@ -27,6 +27,11 @@ final class Cfg {
     static boolean shake = true;
     static double auctionDist = 2.5;
     static double taxPercent = 2;        // tax the server takes from your income (%)
+    static double payTaxPercent = 2;     // tax on payments you send (%), counted on top of the amount
+    static double[] posX = {-1, -1, -1, -1};   // screen element positions, -1 = default
+    static double[] posY = {-1, -1, -1, -1};
+    static double goal = 0;              // daily profit goal (0 = off)
+    static double intensity = 1;         // particle amount multiplier
     static double payListCount = 5;      // entries in the pay list
     static String payListSide = "left";  // left / right
     static double auctionSnipe = 0;      // seconds; a bid in the last N seconds extends the auction (0 = off)
@@ -75,6 +80,13 @@ final class Cfg {
             profitHud = Boolean.parseBoolean(p.getProperty("profitHud", "false"));
             payListMode = p.getProperty("payListMode", "both");
             payListCount = Double.parseDouble(p.getProperty("payListCount", "5"));
+            goal = Double.parseDouble(p.getProperty("goal", "0"));
+            for (int i = 0; i < 4; i++) {
+                posX[i] = Double.parseDouble(p.getProperty("posX" + i, "-1"));
+                posY[i] = Double.parseDouble(p.getProperty("posY" + i, "-1"));
+            }
+            payTaxPercent = Double.parseDouble(p.getProperty("payTaxPercent", "2"));
+            intensity = Double.parseDouble(p.getProperty("intensity", "1"));
             payListSide = p.getProperty("payListSide", "left");
             auctionSnipe = Double.parseDouble(p.getProperty("auctionSnipe", "0"));
             expenseRegex = p.getProperty("expenseRegex", "");
@@ -111,6 +123,13 @@ final class Cfg {
             p.setProperty("profitHud", Boolean.toString(profitHud));
             p.setProperty("payListMode", payListMode);
             p.setProperty("payListCount", Double.toString(payListCount));
+            p.setProperty("goal", Double.toString(goal));
+            for (int i = 0; i < 4; i++) {
+                p.setProperty("posX" + i, Double.toString(posX[i]));
+                p.setProperty("posY" + i, Double.toString(posY[i]));
+            }
+            p.setProperty("payTaxPercent", Double.toString(payTaxPercent));
+            p.setProperty("intensity", Double.toString(intensity));
             p.setProperty("payListSide", payListSide);
             p.setProperty("auctionSnipe", Double.toString(auctionSnipe));
             p.setProperty("expenseRegex", expenseRegex);

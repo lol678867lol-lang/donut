@@ -1,0 +1,200 @@
+package de.payfx;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Text editor: click a text to pick it up, move the mouse, click again to drop it.
+ * Arrow keys nudge the selected text by one pixel. The box at the bottom changes what it says.
+ */
+public class TextEditorScreen extends Screen {
+    private EditBox box;
+    private TextHud.T sel;
+    private boolean grabbed;
+    private int grabDx, grabDy;
+    private int btnY;
+
+    public TextEditorScreen() {
+        super(Component.literal("PayFX Text Editor"));
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+
+    @Override
+    protected void init() {
+        int w = Math.min(360, width - 20);
+        box = new EditBox(font, (width - w) / 2, height - 56, w, 14, Component.literal("Text"));
+        box.setMaxLength(120);
+        box.setResponder(v -> {
+            if (sel != null) {
+                sel.text = v;
+                TextHud.save();
+            }
+        });
+        addWidget(box);
+        if (sel != null) box.setValue(sel.text);
+    }
+
+    private void select(TextHud.T t) {
+        sel = t;
+        box.setValue(t == null ? "" : t.text);
+    }
+
+    private int px(TextHud.T t) { return (int) (t.fx * width); }
+    private int py(TextHud.T t) { return (int) (t.fy * height); }
+
+    private boolean over(TextHud.T t, double mx, double my) {
+        int x = px(t), y = py(t);
+        int w = Math.max(20, font.width(TextHud.resolve(t.text)));
+        return mx >= x - 2 && mx < x + w + 2 && my >= y - 2 && my < y + 11;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, 0x70000010);
+        // faint grid so positions are easy to judge
+        for (int i = 1; i < 10; i++) {
+            g.fill(width * i / 10, 0, width * i / 10 + 1, height, 0x14FFFFFF);
+            g.fill(0, height * i / 10, width, height * i / 10 + 1, 0x14FFFFFF);
+        }
+        if (grabbed && sel != null) {
+            sel.fx = Math.max(0, Math.min(0.98, (mx - grabDx) / (double) width));
+            sel.fy = Math.max(0, Math.min(0.97, (my - grabDy) / (double) height));
+        }
+        for (TextHud.T t : TextHud.LIST) {
+            String s = TextHud.resolve(t.text);
+            int x = px(t), y = py(t);
+            if (t == sel) {
+                int w = font.width(s);
+                g.fill(x - 3, y - 3, x + w + 3, y + 12, grabbed ? 0x80FFD166 : 0x60B06CFF);
+            } else if (over(t, mx, my)) {
+                g.fill(x - 2, y - 2, x + font.width(s) + 2, y + 11, 0x30FFFFFF);
+            }
+            g.drawString(font, s, x, y, t.color);
+        }
+        if (TextHud.LIST.isEmpty()) {
+            String e = "No texts yet - click \"+ Add text\" below.";
+            g.drawString(font, e, (width - font.width(e)) / 2, height / 2 - 20, 0xFF9A9AB0);
+        }
+
+        // bottom bar
+        g.fill(0, height - 80, width, height, 0xF00A0A14);
+        g.fill(0, height - 80, width, height - 79, 0xFFB06CFF);
+        String help = grabbed ? "Move the mouse, then click to drop the text here"
+                : "Click a text to pick it up   |   arrow keys nudge   |   placeholders: {profit} {today} {all} {tax} {income} {expenses} {goal} {time} {leader} {item} {clock}";
+        String shown = help;
+        while (font.width(shown) > width - 10 && shown.length() > 10) shown = shown.substring(0, shown.length() - 1);
+        g.drawString(font, shown, 6, height - 76, grabbed ? 0xFFFFD166 : 0xFF9A9AB0);
+        g.drawString(font, sel == null ? "Select a text to edit what it says:" : "What the text says:", box.getX(), height - 68, 0xFFB8B8C8);
+        box.render(g, mx, my, delta);
+
+        btnY = height - 34;
+        String[] names = {"+ Add text", "Delete", "Color", "Done"};
+        int bw = 80, gap = 8;
+        int total = names.length * bw + (names.length - 1) * gap;
+        int x0 = (width - total) / 2;
+        for (int i = 0; i < names.length; i++) {
+            int x = x0 + i * (bw + gap);
+            boolean hov = mx >= x && mx < x + bw && my >= btnY && my < btnY + 18;
+            int base = i == 1 ? 0xFF3A1414 : (i == 3 ? 0xFF1E4A2E : 0xFF2A1A4A);
+            g.fill(x, btnY, x + bw, btnY + 18, hov ? base + 0x00181818 : base);
+            if (i == 2 && sel != null) g.fill(x + 4, btnY + 14, x + bw - 4, btnY + 16, sel.color);
+            g.drawString(font, names[i], x + (bw - font.width(names[i])) / 2, btnY + 5, 0xFFFFFFFF);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x(), my = event.y();
+        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        if (grabbed) {
+            grabbed = false;
+            TextHud.save();
+            return true;
+        }
+        if (my >= btnY && my < btnY + 18) {
+            int bw = 80, gap = 8;
+            int total = 4 * bw + 3 * gap;
+            int x0 = (width - total) / 2;
+            int i = (int) ((mx - x0) / (bw + gap));
+            double within = (mx - x0) - i * (bw + gap);
+            if (mx >= x0 && i >= 0 && i < 4 && within < bw) {
+                switch (i) {
+                    case 0 -> {
+                        TextHud.T t = new TextHud.T("Profit: {profit}", 0.4, 0.12 + 0.04 * (TextHud.LIST.size() % 8), TextHud.PALETTE[1]);
+                        TextHud.LIST.add(t);
+                        select(t);
+                        TextHud.save();
+                    }
+                    case 1 -> {
+                        if (sel != null) {
+                            TextHud.LIST.remove(sel);
+                            select(null);
+                            TextHud.save();
+                        }
+                    }
+                    case 2 -> {
+                        if (sel != null) {
+                            int k = 0;
+                            for (int c = 0; c < TextHud.PALETTE.length; c++) if (TextHud.PALETTE[c] == sel.color) k = c;
+                            sel.color = TextHud.PALETTE[(k + 1) % TextHud.PALETTE.length];
+                            TextHud.save();
+                        }
+                    }
+                    default -> onClose();
+                }
+                return true;
+            }
+        }
+        if (my < height - 80) {
+            box.setFocused(false);
+            for (int i = TextHud.LIST.size() - 1; i >= 0; i--) {
+                TextHud.T t = TextHud.LIST.get(i);
+                if (over(t, mx, my)) {
+                    select(t);
+                    grabbed = true;
+                    grabDx = (int) mx - px(t);
+                    grabDy = (int) my - py(t);
+                    return true;
+                }
+            }
+            select(null);
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!box.isFocused() && sel != null) {
+            double dx = 0, dy = 0;
+            switch (event.key()) {
+                case GLFW.GLFW_KEY_LEFT -> dx = -1;
+                case GLFW.GLFW_KEY_RIGHT -> dx = 1;
+                case GLFW.GLFW_KEY_UP -> dy = -1;
+                case GLFW.GLFW_KEY_DOWN -> dy = 1;
+                default -> {
+                }
+            }
+            if (dx != 0 || dy != 0) {
+                sel.fx = Math.max(0, Math.min(0.98, sel.fx + dx / width));
+                sel.fy = Math.max(0, Math.min(0.97, sel.fy + dy / height));
+                TextHud.save();
+                return true;
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        TextHud.save();
+        super.onClose();
+    }
+}

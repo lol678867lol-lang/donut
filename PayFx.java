@@ -302,6 +302,7 @@ public class PayFx implements ClientModInitializer {
 
     private static void burst(Minecraft mc, ParticleOptions p, int n, double radius, double up, double speed) {
         LocalPlayer pl = mc.player;
+        n = Math.max(1, Math.round((float) (n * Cfg.intensity)));
         for (int i = 0; i < n; i++) {
             double ang = RNG.nextDouble() * Math.PI * 2;
             double r = radius * (0.3 + RNG.nextDouble() * 0.7);
@@ -310,10 +311,56 @@ public class PayFx implements ClientModInitializer {
         }
     }
 
+    /** Particles falling from above (confetti / coin rain). */
+    private static void rain(Minecraft mc, ParticleOptions p, int n, double radius, double height) {
+        LocalPlayer pl = mc.player;
+        n = Math.max(1, Math.round((float) (n * Cfg.intensity)));
+        for (int i = 0; i < n; i++) {
+            double ang = RNG.nextDouble() * Math.PI * 2;
+            double r = radius * Math.sqrt(RNG.nextDouble());
+            mc.level.addParticle(p, pl.getX() + Math.cos(ang) * r, pl.getY() + height + RNG.nextDouble(), pl.getZ() + Math.sin(ang) * r,
+                    (RNG.nextDouble() - 0.5) * 0.05, -0.25 - RNG.nextDouble() * 0.15, (RNG.nextDouble() - 0.5) * 0.05);
+        }
+    }
+
+    /** Flat ring that flies outwards (shockwave). */
+    private static void ring(Minecraft mc, ParticleOptions p, int n, double radius, double y, double speed) {
+        LocalPlayer pl = mc.player;
+        n = Math.max(8, Math.round((float) (n * Cfg.intensity)));
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            mc.level.addParticle(p, pl.getX() + Math.cos(a) * radius, pl.getY() + y, pl.getZ() + Math.sin(a) * radius,
+                    Math.cos(a) * speed, 0.01, Math.sin(a) * speed);
+        }
+    }
+
+    /** Tall pillars of light around the player, with a firework burst on top. */
+    private static void pillars(Minecraft mc, ParticleOptions p, int count, double radius, int heightBlocks) {
+        LocalPlayer pl = mc.player;
+        count = Math.max(1, Math.round((float) (count * Cfg.intensity)));
+        for (int k = 0; k < count; k++) {
+            double ang = RNG.nextDouble() * Math.PI * 2;
+            double r = radius * (0.6 + RNG.nextDouble() * 0.4);
+            double px = pl.getX() + Math.cos(ang) * r, pz = pl.getZ() + Math.sin(ang) * r;
+            for (int h = 0; h < heightBlocks; h++) {
+                mc.level.addParticle(p, px, pl.getY() + h, pz, 0, 0.05, 0);
+            }
+            mc.level.addParticle(ParticleTypes.FIREWORK, px, pl.getY() + heightBlocks, pz, 0, 0.1, 0);
+            mc.level.addParticle(ParticleTypes.FIREWORK, px, pl.getY() + heightBlocks, pz, 0.1, 0.05, 0.1);
+            mc.level.addParticle(ParticleTypes.FIREWORK, px, pl.getY() + heightBlocks, pz, -0.1, 0.05, -0.1);
+        }
+    }
+
     // ------------------------------------------------------------------ Effekte pro Tick
+
+    private static int goalTicks;
 
     private static void tick(Minecraft mc) {
         Auction.tick(mc);
+        if (++goalTicks >= 20) {
+            goalTicks = 0;
+            History.checkGoal(mc);
+        }
         if (tier == Tier.NONE || mc.player == null || mc.level == null) return;
         age++;
         if (age > tier.ticks) {
@@ -338,6 +385,22 @@ public class PayFx implements ClientModInitializer {
                             Math.cos(a) * 0.1, 0.02, Math.sin(a) * 0.1);
                 }
             }
+        }
+        if (tier.ordinal() >= Tier.MEDIUM.ordinal()) {
+            // coin chimes with rising pitch
+            if (age == 1 || age == 4 || age == 7 || age == 10) {
+                sound(mc, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F + (age / 3) * 0.2F);
+            }
+            // shockwave rings
+            if (age == 1 || age == 8 || age == 15) {
+                ring(mc, ParticleTypes.ELECTRIC_SPARK, 36, 0.8 + age * 0.12, 0.3, 0.12 + tier.ordinal() * 0.03);
+            }
+            // confetti rain
+            if (age % 2 == 0 && age < tier.ticks - 20) {
+                rain(mc, ParticleTypes.TOTEM_OF_UNDYING, tier.ordinal() * 2 - 2, 3.5, 4.0);
+            }
+            if (tier == Tier.HUGE && age % 25 == 5) pillars(mc, ParticleTypes.SOUL_FIRE_FLAME, 3, 4.0, 9);
+            if (tier == Tier.CRAZY && age % 10 == 5) pillars(mc, ParticleTypes.END_ROD, 4, 6.0, 12);
         }
         switch (tier) {
             case SMALL:
@@ -405,12 +468,17 @@ public class PayFx implements ClientModInitializer {
         g.fill(x - 2, y - 2, x + w + 2, y + 20, 0xFF000000 | c);
         g.fill(x, y, x + w, y + 18, 0xF0101018);
         g.drawString(mc.font, s, x + 20, y + 5, 0xFF000000 | c);
+        int sx = x + (age * 6) % (w + 60) - 30;
+        int s1 = Math.max(x, sx), s2 = Math.min(x + w, sx + 16);
+        if (s2 > s1) g.fill(s1, y, s2, y + 18, 0x40FFFFFF);
     }
 
     private static void hud(GuiGraphics g, Minecraft mc) {
         Auction.hud(g, mc);
         History.hud(g, mc);
         History.payList(g, mc);
+        History.goalHud(g, mc);
+        TextHud.render(g, mc);
         banner(g, mc);
         if (tier == Tier.NONE || tier == Tier.SMALL || !Cfg.flash) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
@@ -435,6 +503,16 @@ public class PayFx implements ClientModInitializer {
                 rgb = hsv((age % 40) / 40.0F);
                 break;
         }
+        if (tier.ordinal() >= Tier.LARGE.ordinal()) {
+            // pulsing glow frame around the screen
+            int fa = 70 + (int) (Math.abs(Math.sin(age * 0.2)) * 110);
+            int fc = (Math.min(255, (int) (fa * Math.min(1.0F, fade * 3))) << 24) | rgb;
+            int t = tier == Tier.CRAZY ? 8 : 5;
+            g.fill(0, 0, W, t, fc);
+            g.fill(0, H - t, W, H, fc);
+            g.fill(0, t, t, H - t, fc);
+            g.fill(W - t, t, W, H - t, fc);
+        }
         if (alpha <= 0) return;
         g.fill(0, 0, W, H, (Math.min(255, alpha) << 24) | rgb);
     }
@@ -446,6 +524,7 @@ public class PayFx implements ClientModInitializer {
         Cfg.load();
         History.load();
         AuctionLog.load();
+        TextHud.load();
         try {
             if (!Cfg.expenseRegex.isEmpty()) expensePattern = Pattern.compile(Cfg.expenseRegex);
         } catch (Exception ignored) {
@@ -527,6 +606,20 @@ public class PayFx implements ClientModInitializer {
                             return 0;
                         }
                     })))
+                .then(ClientCommandManager.literal("paytax")
+                    .then(ClientCommandManager.argument("percent", StringArgumentType.word()).executes(ctx -> {
+                        try {
+                            double t = Double.parseDouble(StringArgumentType.getString(ctx, "percent").replace("%", "").replace(",", "."));
+                            if (t < 0 || t > 100) return 0;
+                            Cfg.payTaxPercent = t;
+                            Cfg.save();
+                            ctx.getSource().sendFeedback(Component.literal("Tax on sent payments: " + t + "% (counted on top of the amount you /pay)."));
+                            return 1;
+                        } catch (NumberFormatException e) {
+                            ctx.getSource().sendFeedback(Component.literal("Use a number, e.g. /payfx paytax 2"));
+                            return 0;
+                        }
+                    })))
                 .then(ClientCommandManager.literal("expense")
                     .then(ClientCommandManager.argument("amount", StringArgumentType.word()).executes(ctx -> {
                         double a = parseAmount(StringArgumentType.getString(ctx, "amount"));
@@ -555,6 +648,26 @@ public class PayFx implements ClientModInitializer {
                         ctx.getSource().sendFeedback(Component.literal("Pay list: " + md));
                         return 1;
                     })))
+                .then(ClientCommandManager.literal("goal")
+                    .then(ClientCommandManager.argument("amount", StringArgumentType.word()).executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "amount");
+                        double a = raw.equalsIgnoreCase("off") ? 0 : parseAmount(raw);
+                        if (a < 0) return 0;
+                        Cfg.goal = a;
+                        Cfg.save();
+                        ctx.getSource().sendFeedback(Component.literal(a == 0 ? "Daily goal off." : "Daily profit goal: " + fmt(a)));
+                        return 1;
+                    })))
+                .then(ClientCommandManager.literal("layout").executes(ctx -> {
+                    Minecraft m = Minecraft.getInstance();
+                    m.execute(() -> m.setScreen(new HudLayoutScreen()));
+                    return 1;
+                }))
+                .then(ClientCommandManager.literal("text").executes(ctx -> {
+                    Minecraft m = Minecraft.getInstance();
+                    m.execute(() -> m.setScreen(new TextEditorScreen()));
+                    return 1;
+                }))
                 .then(ClientCommandManager.literal("export").executes(ctx -> {
                     String f = History.export();
                     ctx.getSource().sendFeedback(Component.literal(f == null ? "Export failed." : "Exported to " + f + " (open it with Excel)"));
@@ -576,7 +689,8 @@ public class PayFx implements ClientModInitializer {
                     String[] n = {"Session", "Today", "All time"};
                     for (int i = 0; i < 3; i++) {
                         ctx.getSource().sendFeedback(Component.literal(n[i] + ": in " + fmt(History.sum(true, since[i]))
-                                + " - tax " + fmt(History.tax(since[i])) + " - out " + fmt(History.sum(false, since[i]))
+                                + " - tax " + fmt(History.tax(since[i])) + " (in " + fmt(History.incomeTax(since[i])) + " / sent " + fmt(History.sentTax(since[i])) + ")"
+                                + " - out " + fmt(History.sum(false, since[i]))
                                 + "  =  " + fmtSigned(History.net(since[i]))));
                     }
                     return 1;

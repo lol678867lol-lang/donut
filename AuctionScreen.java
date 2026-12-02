@@ -58,6 +58,8 @@ public class AuctionScreen extends Screen {
         }
         int tw = Math.min(420, width - 20);
         int tx = (width - tw) / 2;
+        g.fill(tx - 6, 40, tx + tw + 6, height - 36, 0x40FFD166);
+        g.fill(tx - 5, 41, tx + tw + 5, height - 37, 0xE00C0C16);
         String sum = list.size() + " auctions (" + sold + " sold)   Worth: " + PayFx.fmt(worth)
                 + "   Received: " + PayFx.fmt(got) + "   Result: " + PayFx.fmtSigned(got - worth);
         g.drawString(font, sum, (width - font.width(sum)) / 2, 44, got - worth >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);

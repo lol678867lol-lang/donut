@@ -97,8 +97,34 @@ final class History {
         return s;
     }
 
-    static double tax(long since) {
+    /** True for money you sent to a player (not auction item value or manual entries). */
+    static boolean isPay(Entry e) {
+        return !e.income() && !e.name().startsWith("Auction: ") && !e.name().equals("manual");
+    }
+
+    static double sentBetween(long from, long to) {
+        double s = 0;
+        for (Entry e : LIST) if (isPay(e) && e.ts() >= from && e.ts() < to) s += e.amount();
+        return s;
+    }
+
+    /** Tax taken from money you received. */
+    static double incomeTax(long since) {
         return sum(true, since) * Cfg.taxPercent / 100.0;
+    }
+
+    /** Tax on money you sent with /pay (on top of the amount). */
+    static double sentTax(long since) {
+        return sentBetween(since, Long.MAX_VALUE) * Cfg.payTaxPercent / 100.0;
+    }
+
+    /** All tax lost: on income and on sent payments. */
+    static double tax(long since) {
+        return incomeTax(since) + sentTax(since);
+    }
+
+    static double taxBetween(long from, long to) {
+        return sumBetween(true, from, to) * Cfg.taxPercent / 100.0 + sentBetween(from, to) * Cfg.payTaxPercent / 100.0;
     }
 
     /** Income minus tax minus expenses. */
@@ -112,13 +138,7 @@ final class History {
 
     /** Profit (after tax) between two points in time. */
     static double netBetween(long from, long to) {
-        double in = 0, out = 0;
-        for (Entry e : LIST) {
-            if (e.ts() < from || e.ts() >= to) continue;
-            if (e.income()) in += e.amount();
-            else out += e.amount();
-        }
-        return in - in * Cfg.taxPercent / 100.0 - out;
+        return sumBetween(true, from, to) - sumBetween(false, from, to) - taxBetween(from, to);
     }
 
     static double sumBetween(boolean income, long from, long to) {
@@ -148,7 +168,7 @@ final class History {
             for (Entry e : LIST) {
                 sb.append(df.format(java.time.Instant.ofEpochMilli(e.ts()))).append(';').append(e.income() ? "income" : "expense").append(';')
                         .append(e.name()).append(';').append((long) e.amount()).append(';')
-                        .append(e.income() ? (long) (e.amount() * Cfg.taxPercent / 100.0) : 0).append('\n');
+                        .append((long) (e.income() ? e.amount() * Cfg.taxPercent / 100.0 : (isPay(e) ? e.amount() * Cfg.payTaxPercent / 100.0 : 0))).append('\n');
             }
             Files.writeString(f, sb.toString());
             return f.toString();
@@ -157,12 +177,44 @@ final class History {
         }
     }
 
+    private static String goalDoneDay = "";
+
+    /** Called about once per second: announces when today's profit goal is reached. */
+    static void checkGoal(Minecraft mc) {
+        if (Cfg.goal <= 0 || mc.player == null) return;
+        String today = LocalDate.now().toString();
+        if (goalDoneDay.equals(today)) return;
+        if (net(startOfToday()) >= Cfg.goal) {
+            goalDoneDay = today;
+            PayFx.say(mc, "DAILY GOAL REACHED! Profit today: " + PayFx.fmtSigned(net(startOfToday())));
+            mc.gui.setTimes(5, 70, 20);
+            mc.gui.setTitle(net.minecraft.network.chat.Component.literal("GOAL REACHED!").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x66FF99)));
+            mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("Daily profit " + PayFx.fmt(Cfg.goal)).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD166)));
+            if (Cfg.sounds) mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F));
+        }
+    }
+
+    /** Progress bar for the daily goal (top centre). */
+    static void goalHud(GuiGraphics g, Minecraft mc) {
+        if (Cfg.goal <= 0) return;
+        double n = net(startOfToday());
+        double f = Math.max(0, Math.min(1, n / Cfg.goal));
+        int W = mc.getWindow().getGuiScaledWidth();
+        int w = 120, x = HudPos.x(HudPos.GOAL, (W - w) / 2), y = HudPos.y(HudPos.GOAL, 26);
+        g.fill(x - 1, y - 1, x + w + 1, y + 7, 0xFF000000);
+        g.fill(x, y, x + w, y + 6, 0xFF2A2A3A);
+        g.fill(x, y, x + (int) (w * f), y + 6, f >= 1 ? 0xFF3DDC84 : 0xFFFFD166);
+        String s = "Goal " + PayFx.fmtSigned(n) + " / " + PayFx.fmt(Cfg.goal);
+        g.drawString(mc.font, s, x + (w - mc.font.width(s)) / 2, y + 9, 0xFFFFFFFF);
+    }
+
     /** Pay list on the screen: the last 5 payments (green = received, red = sent), filtered by Cfg.payListMode. */
     static void payList(GuiGraphics g, Minecraft mc) {
         String mode = Cfg.payListMode;
         if (mode.equals("off")) return;
-        boolean right = Cfg.payListSide.equals("right");
-        int y = right ? 70 : (Cfg.profitHud ? 32 : 6);
+        boolean right = Cfg.payListSide.equals("right") && !HudPos.custom(HudPos.LIST);
+        int y = HudPos.y(HudPos.LIST, right ? 70 : (Cfg.profitHud ? 32 : 6));
+        int lx = HudPos.x(HudPos.LIST, 6);
         int shown = 0;
         int max = (int) Cfg.payListCount;
         int W = mc.getWindow().getGuiScaledWidth();
@@ -171,7 +223,7 @@ final class History {
             if (e.name().startsWith("Auction: ")) continue;
             if (e.income() ? mode.equals("sent") : mode.equals("received")) continue;
             String s = (e.income() ? "+" : "-") + PayFx.fmt(e.amount()) + "  " + e.name();
-            g.drawString(mc.font, s, right ? W - mc.font.width(s) - 6 : 6, y, e.income() ? 0xFF66FF99 : 0xFFFF6A6A);
+            g.drawString(mc.font, s, right ? W - mc.font.width(s) - 6 : lx, y, e.income() ? 0xFF66FF99 : 0xFFFF6A6A);
             y += 10;
             shown++;
         }
@@ -182,8 +234,9 @@ final class History {
         if (!Cfg.profitHud) return;
         double n = net(sessionStart);
         String s = "Session profit: " + PayFx.fmtSigned(n);
-        g.drawString(mc.font, s, 6, 6, n >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
-        String t = "Tax lost (" + Cfg.taxPercent + "%): -" + PayFx.fmt(tax(sessionStart));
-        g.drawString(mc.font, t, 6, 18, 0xFFFFAA44);
+        int hx = HudPos.x(HudPos.PROFIT, 6), hy = HudPos.y(HudPos.PROFIT, 6);
+        g.drawString(mc.font, s, hx, hy, n >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
+        String t = "Tax lost: -" + PayFx.fmt(tax(sessionStart)) + "  (in " + Cfg.taxPercent + "% / out " + Cfg.payTaxPercent + "%)";
+        g.drawString(mc.font, t, hx, hy + 12, 0xFFFFAA44);
     }
 }
