@@ -75,7 +75,19 @@ final class TextHud {
                 .replace("{time}", Auction.timeLeftText())
                 .replace("{leader}", Auction.leaderName())
                 .replace("{item}", Auction.itemName())
+                .replace("{viewers}", TwitchHud.num(TwApi.viewers))
+                .replace("{followers}", TwitchHud.num(TwApi.followers))
+                .replace("{chatters}", TwitchHud.num(TwApi.chatters))
+                .replace("{uptime}", TwitchHud.uptime())
+                .replace("{peak}", TwitchHud.num(TwApi.peak))
+                .replace("{perhour}", PayFx.fmtSigned(perHour()))
                 .replace("{clock}", LocalTime.now().format(CLOCK));
+    }
+
+    /** Profit per hour of this session. */
+    static double perHour() {
+        double hours = Math.max(1.0 / 60.0, (System.currentTimeMillis() - History.sessionStart) / 3_600_000.0);
+        return History.net(History.sessionStart) / hours;
     }
 
     static void render(GuiGraphics g, Minecraft mc) {

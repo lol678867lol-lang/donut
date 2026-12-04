@@ -237,6 +237,14 @@ public class PayFxScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         float fade = Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f);
         g.fillGradient(0, 0, width, height, ((int) (fade * 170) << 24) | 0x050510, ((int) (fade * 225) << 24) | 0x140A28);
         clampScroll();

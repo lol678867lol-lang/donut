@@ -19,6 +19,8 @@ import java.util.function.DoubleSupplier;
 public class TwMenuScreen extends Screen {
     private static final int ROW = 18, W = 320;
     private static final double[] LINES = {4, 6, 8, 10, 15};
+    private static final double[] FADE = {0, 10, 20, 30, 60, 120};
+    private static final double[] FGOAL = {0, 100, 500, 1000, 2500, 5000, 10000, 50000};
     private static final double[] REFRESH = {1, 2, 5, 10, 15, 30, 60, 120};
 
     private abstract static class Row {
@@ -78,6 +80,18 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Show followers", () -> TwCfg.showFollowers, v -> TwCfg.showFollowers = v));
         rows.add(toggle("Show chatters (people in chat)", () -> TwCfg.showChatters, v -> TwCfg.showChatters = v));
         rows.add(toggle("Smooth viewer animation (cosmetic)", () -> TwCfg.smooth, v -> TwCfg.smooth = v));
+        rows.add(toggle("Show stream uptime", () -> TwCfg.showUptime, v -> TwCfg.showUptime = v));
+        rows.add(toggle("Show peak viewers", () -> TwCfg.showPeak, v -> TwCfg.showPeak = v));
+        rows.add(stepper("Follower goal (bar, 0 = off)", FGOAL, () -> TwCfg.followGoal, v -> TwCfg.followGoal = v, ""));
+        rows.add(toggle("List of latest followers", () -> TwCfg.showFollowerList, v -> TwCfg.showFollowerList = v));
+        rows.add(toggle("Alert + sound on new follower", () -> TwCfg.followAlert, v -> TwCfg.followAlert = v));
+        rows.add(toggle("Alerts for subs, gifts, raids, bits", () -> TwCfg.eventAlerts, v -> TwCfg.eventAlerts = v));
+        rows.add(header("Chat filter"));
+        rows.add(toggle("Show badges ([MOD] [VIP] [SUB])", () -> TwCfg.showBadges, v -> TwCfg.showBadges = v));
+        rows.add(toggle("Sound when your name / keyword is written", () -> TwCfg.hlSound, v -> TwCfg.hlSound = v));
+        rows.add(toggle("Hide chat commands (!...)", () -> TwCfg.hideCommands, v -> TwCfg.hideCommands = v));
+        rows.add(toggle("Hide chat bots (Nightbot, ...)", () -> TwCfg.hideBots, v -> TwCfg.hideBots = v));
+        rows.add(stepper("Fade chat out after (0 = never)", FADE, () -> TwCfg.chatFade, v -> TwCfg.chatFade = v, " s"));
         rows.add(toggle("Twitch chat", () -> TwCfg.showChat, v -> TwCfg.showChat = v));
         rows.add(stepper("Chat lines", LINES, () -> TwCfg.chatLines, v -> TwCfg.chatLines = v, ""));
         rows.add(toggle("Also write chat into Minecraft chat", () -> TwCfg.chatInMc, v -> TwCfg.chatInMc = v));
@@ -95,6 +109,14 @@ public class TwMenuScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fillGradient(0, 0, width, height, 0xB0050510, 0xE0140A28);
         x0 = (width - W) / 2;
         top = 34;

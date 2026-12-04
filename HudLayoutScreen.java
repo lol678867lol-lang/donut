@@ -44,17 +44,29 @@ public class HudLayoutScreen extends Screen {
 
     private void set(int id, int x, int y) {
         Cfg.posX[id] = Math.max(0, Math.min(0.95, x / (double) width));
-        Cfg.posY[id] = Math.max(0, Math.min(0.97, y / (double) height));
+        Cfg.posY[id] = Math.max(0, Math.min(Math.max(0.05, (height - 50 - BH[id]) / (double) height), y / (double) height));
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x70000010);
         for (int i = 1; i < 10; i++) {
             g.fill(width * i / 10, 0, width * i / 10 + 1, height, 0x14FFFFFF);
             g.fill(0, height * i / 10, width, height * i / 10 + 1, 0x14FFFFFF);
         }
         if (grabbed >= 0) set(grabbed, mx - dx, my - dy);
+        else {
+            // rescue: bring elements that ended up under the bottom bar back up
+            for (int i = 0; i < 4; i++) if (HudPos.custom(i)) set(i, bx(i), by(i));
+        }
         for (int id = 0; id < 4; id++) {
             int x = bx(id), y = by(id);
             boolean sel = id == selected;

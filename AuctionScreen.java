@@ -40,6 +40,14 @@ public class AuctionScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fillGradient(0, 0, width, height, 0xB0050510, 0xE0140A28);
         String title = "P A Y F X   A U C T I O N S";
         g.drawString(font, title, (width - font.width(title)) / 2, 8, 0xFFFFD166);

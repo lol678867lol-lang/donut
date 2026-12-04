@@ -26,8 +26,12 @@ public class TextEditorScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
+    /** Lowest allowed position: above the bottom bar, so a text can always be clicked again. */
+    private double maxFy() { return Math.max(0.1, (height - 95) / (double) height); }
+
     @Override
     protected void init() {
+        for (TextHud.T t : TextHud.LIST) t.fy = Math.min(t.fy, maxFy());
         int w = Math.min(360, width - 20);
         box = new EditBox(font, (width - w) / 2, height - 56, w, 14, Component.literal("Text"));
         box.setMaxLength(120);
@@ -57,6 +61,14 @@ public class TextEditorScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x70000010);
         // faint grid so positions are easy to judge
         for (int i = 1; i < 10; i++) {
@@ -65,7 +77,7 @@ public class TextEditorScreen extends Screen {
         }
         if (grabbed && sel != null) {
             sel.fx = Math.max(0, Math.min(0.98, (mx - grabDx) / (double) width));
-            sel.fy = Math.max(0, Math.min(0.97, (my - grabDy) / (double) height));
+            sel.fy = Math.max(0, Math.min(maxFy(), (my - grabDy) / (double) height));
         }
         for (TextHud.T t : TextHud.LIST) {
             String s = TextHud.resolve(t.text);
@@ -172,6 +184,12 @@ public class TextEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (!box.isFocused() && sel != null && (event.key() == GLFW.GLFW_KEY_DELETE || event.key() == GLFW.GLFW_KEY_BACKSPACE)) {
+            TextHud.LIST.remove(sel);
+            select(null);
+            TextHud.save();
+            return true;
+        }
         if (!box.isFocused() && sel != null) {
             double dx = 0, dy = 0;
             switch (event.key()) {
@@ -184,7 +202,7 @@ public class TextEditorScreen extends Screen {
             }
             if (dx != 0 || dy != 0) {
                 sel.fx = Math.max(0, Math.min(0.98, sel.fx + dx / width));
-                sel.fy = Math.max(0, Math.min(0.97, sel.fy + dy / height));
+                sel.fy = Math.max(0, Math.min(maxFy(), sel.fy + dy / height));
                 TextHud.save();
                 return true;
             }

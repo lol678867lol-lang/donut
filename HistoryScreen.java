@@ -46,6 +46,14 @@ public class HistoryScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fillGradient(0, 0, width, height, 0xB0050510, 0xE0140A28);
         hover = "";
         String title = "P A Y F X   S T A T I S T I C S";
@@ -213,6 +221,22 @@ public class HistoryScreen extends Screen {
             g.fill(tx + labelW, y, tx + labelW + Math.max(2, w), y + 11, i == 0 ? 0xFF3DDC84 : 0xFF7A5CFF);
             String s = PayFx.fmt(tot.get(i).getValue()) + " (x" + counts.getOrDefault(tot.get(i).getKey(), 0) + ")";
             g.drawString(font, s, tx + labelW + Math.max(2, w) + 4, y + 2, 0xFFFFD166);
+        }
+        // records
+        int ry = top + 16 + rows * 16 + 6;
+        if (ry + 44 < height - 40) {
+            g.fill(tx, ry, tx + tw, ry + 12, 0xFF2A1A4A);
+            g.drawString(font, "RECORDS", tx + 6, ry + 2, 0xFFFFD166);
+            History.Entry big = History.biggest();
+            int n = History.incomeCount();
+            double sum = History.sum(true, 0);
+            double bestDay = 0;
+            for (int i = 0; i < 30; i++) {
+                bestDay = Math.max(bestDay, History.netBetween(History.dayStart(i), i == 0 ? Long.MAX_VALUE : History.dayStart(i - 1)));
+            }
+            g.drawString(font, "Biggest payment: " + (big == null ? "-" : PayFx.fmt(big.amount()) + " from " + big.name()), tx + 6, ry + 16, 0xFF66FF99);
+            g.drawString(font, "Payments received: " + n + "   Average: " + (n == 0 ? "-" : PayFx.fmt(sum / n)), tx + 6, ry + 28, 0xFFFFFFFF);
+            g.drawString(font, "Best day (last 30 days): " + PayFx.fmtSigned(bestDay), tx + 6, ry + 40, 0xFFFFD166);
         }
     }
 

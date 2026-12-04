@@ -132,6 +132,19 @@ final class History {
         return sum(true, since) - tax(since) - sum(false, since);
     }
 
+    /** Biggest payment you ever received, or null. */
+    static Entry biggest() {
+        Entry best = null;
+        for (Entry e : LIST) if (e.income() && (best == null || e.amount() > best.amount())) best = e;
+        return best;
+    }
+
+    static int incomeCount() {
+        int n = 0;
+        for (Entry e : LIST) if (e.income()) n++;
+        return n;
+    }
+
     static long dayStart(int daysAgo) {
         return LocalDate.now().minusDays(daysAgo).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }

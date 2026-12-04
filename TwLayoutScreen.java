@@ -21,6 +21,9 @@ public class TwLayoutScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
+    /** Lowest allowed position, so elements never end up under the bottom bar (where they could not be picked up). */
+    private double maxY() { return Math.max(0.1, (height - 60) / (double) height); }
+
     private int sx() { return (int) (TwCfg.statsX * width); }
     private int sy() { return (int) (TwCfg.statsY * height); }
     private int cx() { return (int) (TwCfg.chatX * width); }
@@ -39,14 +42,26 @@ public class TwLayoutScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        try {
+            renderInner(g, mx, my, delta);
+        } catch (RuntimeException e) {
+            Safe.screenFailed(e);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x70000010);
         for (int i = 1; i < 10; i++) {
             g.fill(width * i / 10, 0, width * i / 10 + 1, height, 0x14FFFFFF);
             g.fill(0, height * i / 10, width, height * i / 10 + 1, 0x14FFFFFF);
         }
+        if (grabbed < 0) {
+            TwCfg.statsY = Math.min(TwCfg.statsY, maxY());
+            TwCfg.chatY = Math.min(TwCfg.chatY, maxY());
+        }
         if (grabbed >= 0) {
             double fx = Math.max(0, Math.min(0.9, (mx - dx) / (double) width));
-            double fy = Math.max(0, Math.min(0.95, (my - dy) / (double) height));
+            double fy = Math.max(0, Math.min(maxY(), (my - dy) / (double) height));
             if (grabbed == 0) {
                 TwCfg.statsX = fx;
                 TwCfg.statsY = fy;
@@ -108,10 +123,10 @@ public class TwLayoutScreen extends Screen {
             if (ddx != 0 || ddy != 0) {
                 if (selected == 0) {
                     TwCfg.statsX = Math.max(0, Math.min(0.9, TwCfg.statsX + ddx / width));
-                    TwCfg.statsY = Math.max(0, Math.min(0.95, TwCfg.statsY + ddy / height));
+                    TwCfg.statsY = Math.max(0, Math.min(maxY(), TwCfg.statsY + ddy / height));
                 } else {
                     TwCfg.chatX = Math.max(0, Math.min(0.9, TwCfg.chatX + ddx / width));
-                    TwCfg.chatY = Math.max(0, Math.min(0.95, TwCfg.chatY + ddy / height));
+                    TwCfg.chatY = Math.max(0, Math.min(maxY(), TwCfg.chatY + ddy / height));
                 }
                 TwCfg.save();
                 return true;

@@ -30,6 +30,9 @@ final class Cfg {
     static double payTaxPercent = 2;     // tax on payments you send (%), counted on top of the amount
     static double[] posX = {-1, -1, -1, -1};   // screen element positions, -1 = default
     static double[] posY = {-1, -1, -1, -1};
+    static java.util.LinkedHashSet<String> vips = new java.util.LinkedHashSet<>();     // payers who always get at least a medium effect
+    static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
+    static boolean recordAlert = true;
     static double goal = 0;              // daily profit goal (0 = off)
     static double intensity = 1;         // particle amount multiplier
     static double payListCount = 5;      // entries in the pay list
@@ -81,6 +84,9 @@ final class Cfg {
             payListMode = p.getProperty("payListMode", "both");
             payListCount = Double.parseDouble(p.getProperty("payListCount", "5"));
             goal = Double.parseDouble(p.getProperty("goal", "0"));
+            recordAlert = Boolean.parseBoolean(p.getProperty("recordAlert", "true"));
+            for (String v : p.getProperty("vips", "").split(",")) if (!v.isBlank()) vips.add(v.trim().toLowerCase());
+            for (String v : p.getProperty("ignored", "").split(",")) if (!v.isBlank()) ignored.add(v.trim().toLowerCase());
             for (int i = 0; i < 4; i++) {
                 posX[i] = Double.parseDouble(p.getProperty("posX" + i, "-1"));
                 posY[i] = Double.parseDouble(p.getProperty("posY" + i, "-1"));
@@ -124,6 +130,9 @@ final class Cfg {
             p.setProperty("payListMode", payListMode);
             p.setProperty("payListCount", Double.toString(payListCount));
             p.setProperty("goal", Double.toString(goal));
+            p.setProperty("recordAlert", Boolean.toString(recordAlert));
+            p.setProperty("vips", String.join(",", vips));
+            p.setProperty("ignored", String.join(",", ignored));
             for (int i = 0; i < 4; i++) {
                 p.setProperty("posX" + i, Double.toString(posX[i]));
                 p.setProperty("posY" + i, Double.toString(posY[i]));

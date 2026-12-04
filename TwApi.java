@@ -18,7 +18,12 @@ final class TwApi {
 
     static volatile boolean live;
     static volatile long viewers = -1;
+    static volatile long startedAt = 0;
+    static volatile long peak = 0;
     static volatile long followers = -1;
+    static volatile java.util.List<String> recentFollowers = java.util.List.of();
+    static final java.util.concurrent.ConcurrentLinkedQueue<String> NEW_FOLLOWS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static java.util.Set<String> seenIds = new java.util.HashSet<>();
     static volatile long chatters = -1;
     static volatile String status = "waiting ...";
 
@@ -35,6 +40,8 @@ final class TwApi {
         viewers = -1;
         followers = -1;
         chatters = -1;
+        recentFollowers = java.util.List.of();
+        seenIds = new java.util.HashSet<>();
         if (TwCfg.channel.isEmpty()) {
             status = "no channel set";
             return;
@@ -101,15 +108,37 @@ final class TwApi {
         if (sd != null && sd.size() > 0) {
             live = true;
             viewers = sd.get(0).getAsJsonObject().get("viewer_count").getAsLong();
+            if (viewers > peak) peak = viewers;
+            try {
+                startedAt = java.time.Instant.parse(sd.get(0).getAsJsonObject().get("started_at").getAsString()).toEpochMilli();
+            } catch (Exception e) {
+                startedAt = 0;
+            }
         } else {
             live = false;
             viewers = 0;
+            startedAt = 0;
+            peak = 0;
         }
         // followers
-        HttpResponse<String> fr = get("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + cachedId + "&first=1");
+        HttpResponse<String> fr = get("https://api.twitch.tv/helix/channels/followers?broadcaster_id=" + cachedId + "&first=5");
         if (fr.statusCode() == 200) {
             JsonObject fo = JsonParser.parseString(fr.body()).getAsJsonObject();
             followers = fo.has("total") ? fo.get("total").getAsLong() : -1;
+            // who followed last (newest first) + detect new followers since the last check
+            JsonArray fd = fo.has("data") && fo.get("data").isJsonArray() ? fo.getAsJsonArray("data") : new JsonArray();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (int i = 0; i < fd.size(); i++) {
+                JsonObject u = fd.get(i).getAsJsonObject();
+                String id = u.has("user_id") ? u.get("user_id").getAsString() : "";
+                String n = u.has("user_name") ? u.get("user_name").getAsString() : (u.has("user_login") ? u.get("user_login").getAsString() : "?");
+                names.add(n);
+                ids.add(id);
+                if (!seenIds.isEmpty() && !seenIds.contains(id)) NEW_FOLLOWS.add(n);
+            }
+            recentFollowers = names;
+            if (!ids.isEmpty()) seenIds = ids;
             status = "ok";
         } else if (fr.statusCode() == 401 || fr.statusCode() == 403) {
             followers = -1;

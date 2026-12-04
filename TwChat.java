@@ -17,7 +17,11 @@ import java.util.List;
 final class TwChat {
     private TwChat() {}
 
-    record Msg(String name, int color, String text) {}
+    record Msg(String name, int color, String text, long ts, String badge, boolean hl) {}
+
+    /** Events from the chat (subs, raids, bits): {title, subtitle}. */
+    static final java.util.concurrent.ConcurrentLinkedQueue<String[]> EVENTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final java.util.Set<String> BOTS = java.util.Set.of("nightbot", "streamelements", "streamlabs", "moobot", "fossabot", "wizebot", "soundalerts", "commanderroot", "sery_bot");
 
     private static final List<Msg> MSGS = new ArrayList<>();
     static volatile String status = "not connected";
@@ -65,7 +69,7 @@ final class TwChat {
                 BufferedWriter out = new BufferedWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8));
                 send(out, "PASS SCHMOOPIIE");
                 send(out, "NICK justinfan" + (10000 + (int) (Math.random() * 80000)));
-                send(out, "CAP REQ :twitch.tv/tags");
+                send(out, "CAP REQ :twitch.tv/tags twitch.tv/commands");
                 send(out, "JOIN #" + channel);
                 String line;
                 while (!stop && (line = in.readLine()) != null) {
@@ -73,6 +77,8 @@ final class TwChat {
                         send(out, "PONG :tmi.twitch.tv");
                     } else if (line.contains(" JOIN #") || line.contains(" 366 ")) {
                         status = "connected to #" + channel;
+                    } else if (line.contains(" USERNOTICE #")) {
+                        notice(line);
                     } else if (line.contains(" PRIVMSG #")) {
                         handle(line);
                     }
@@ -128,13 +134,52 @@ final class TwChat {
             int[] pal = {0xFFFF6A6A, 0xFF66FF99, 0xFF4DEEEA, 0xFFFFD166, 0xFFB06CFF, 0xFFFFAA44};
             color = pal[Math.abs(name.hashCode()) % pal.length];
         }
-        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text);
+        String bits = tag(tags, "bits");
+        if (!bits.isEmpty() && TwCfg.eventAlerts) EVENTS.add(new String[]{"BITS!", (name.isEmpty() ? "?" : name) + " cheered " + bits});
+        if (TwCfg.hideCommands && text.startsWith("!")) return;
+        if (TwCfg.hideBots && BOTS.contains(name.toLowerCase())) return;
+        String badges = tag(tags, "badges");
+        String badge = badges.contains("broadcaster") ? "[B]" : badges.contains("moderator") ? "[MOD]"
+                : badges.contains("vip") ? "[VIP]" : badges.contains("subscriber") ? "[SUB]" : "";
+        boolean hl = false;
+        String low = text.toLowerCase();
+        if (!TwCfg.channel.isEmpty() && low.contains(TwCfg.channel)) hl = true;
+        for (String kw : TwCfg.keywords.split(",")) {
+            kw = kw.trim().toLowerCase();
+            if (!kw.isEmpty() && low.contains(kw)) hl = true;
+        }
+        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl);
+        if (hl && TwCfg.hlSound) {
+            Minecraft mm = Minecraft.getInstance();
+            mm.execute(() -> mm.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F)));
+        }
         add(m);
         if (TwCfg.chatInMc) {
             Minecraft mc = Minecraft.getInstance();
             mc.execute(() -> {
                 if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Twitch] " + m.name() + ": " + m.text()), false);
             });
+        }
+    }
+
+    /** Subs, resubs, gift subs and raids (USERNOTICE lines). */
+    private static void notice(String line) {
+        if (!TwCfg.eventAlerts || !line.startsWith("@")) return;
+        int sp = line.indexOf(' ');
+        if (sp < 0) return;
+        String tags = line.substring(1, sp);
+        String id = tag(tags, "msg-id");
+        String name = tag(tags, "display-name");
+        if (name.isEmpty()) name = tag(tags, "login");
+        if (name.isEmpty()) name = "?";
+        switch (id) {
+            case "sub" -> EVENTS.add(new String[]{"NEW SUB!", name});
+            case "resub" -> EVENTS.add(new String[]{"RESUB!", name + " (" + tag(tags, "msg-param-cumulative-months") + " months)"});
+            case "subgift" -> EVENTS.add(new String[]{"GIFT SUB!", name + " -> " + tag(tags, "msg-param-recipient-display-name")});
+            case "submysterygift" -> EVENTS.add(new String[]{"GIFT SUBS!", name + " x" + tag(tags, "msg-param-mass-gift-count")});
+            case "raid" -> EVENTS.add(new String[]{"RAID!", name + " (" + tag(tags, "msg-param-viewerCount") + " viewers)"});
+            default -> {
+            }
         }
     }
 

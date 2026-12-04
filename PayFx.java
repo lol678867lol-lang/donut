@@ -1,6 +1,8 @@
 package de.payfx;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -128,6 +130,29 @@ public class PayFx implements ClientModInitializer {
         }
     }
 
+    /** /payfx <root> add|remove <name> | list  for a set of lower-case names. */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> nameList(String root, java.util.Set<String> set, String what) {
+        return ClientCommandManager.literal(root)
+            .then(ClientCommandManager.literal("add")
+                .then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+                    set.add(StringArgumentType.getString(ctx, "name").toLowerCase(Locale.ROOT));
+                    Cfg.save();
+                    ctx.getSource().sendFeedback(Component.literal(what + ": added " + StringArgumentType.getString(ctx, "name")));
+                    return 1;
+                })))
+            .then(ClientCommandManager.literal("remove")
+                .then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+                    boolean ok = set.remove(StringArgumentType.getString(ctx, "name").toLowerCase(Locale.ROOT));
+                    Cfg.save();
+                    ctx.getSource().sendFeedback(Component.literal(ok ? what + ": removed" : "Not in the list."));
+                    return 1;
+                })))
+            .then(ClientCommandManager.literal("list").executes(ctx -> {
+                ctx.getSource().sendFeedback(Component.literal(what + ": " + (set.isEmpty() ? "(empty)" : String.join(", ", set))));
+                return 1;
+            }));
+    }
+
     static void say(Minecraft mc, String s) {
         if (mc.player != null) mc.player.displayClientMessage(Component.literal("[PayFX] " + s), false);
     }
@@ -179,9 +204,13 @@ public class PayFx implements ClientModInitializer {
         if (who == null || num == null) return;
         double a = parse(num, suf == null ? "" : suf);
         if (a < 0) return;
+        if (Cfg.ignored.contains(who.toLowerCase(Locale.ROOT))) return;
+        History.Entry big = History.biggest();
+        boolean newRecord = Cfg.recordAlert && big != null && a > big.amount() && History.incomeCount() >= 3;
         History.add(who, a, true);
         Auction.pay(who, a);
         if (Cfg.effects) trigger(mc, who, a);
+        if (newRecord) say(mc, "NEW RECORD! " + who + " paid " + fmt(a) + " - your biggest payment so far (before: " + fmt(big.amount()) + ").");
     }
 
     private static final java.util.Set<String> STOP = java.util.Set.of("paid", "sent", "gave", "you", "your", "received", "from", "has", "have",
@@ -238,6 +267,7 @@ public class PayFx implements ClientModInitializer {
 
     static void trigger(Minecraft mc, String who, double a) {
         Tier t = tierOf(a);
+        if (Cfg.vips.contains(who.toLowerCase(Locale.ROOT)) && t.ordinal() < Tier.MEDIUM.ordinal() && a > 0) t = Tier.MEDIUM;
         if (debug) say(mc, "Payment detected: " + who + " " + fmt(a) + " -> " + t);
         if (t == Tier.NONE || mc.player == null || !Cfg.tierOn[t.ordinal() - 1]) return;
         // An effect is still running: a bigger one takes over, a smaller one waits its turn
@@ -260,7 +290,7 @@ public class PayFx implements ClientModInitializer {
         sound(mc, t == Tier.SMALL ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.PLAYER_LEVELUP, 1.0F);
         mc.gui.setTimes(5, Math.min(60, t.ticks / 2), 15);
         if (t != Tier.SMALL) {
-            mc.gui.setSubtitle(Component.literal(who + " paid you " + fmt(a)).withStyle(Style.EMPTY.withColor(0xFFE066)));
+            mc.gui.setSubtitle(Component.literal((Cfg.vips.contains(who.toLowerCase(Locale.ROOT)) ? "VIP " : "") + who + " paid you " + fmt(a)).withStyle(Style.EMPTY.withColor(0xFFE066)));
             mc.gui.setTitle(Component.literal(titleOf(t)).withStyle(Style.EMPTY.withColor(colorOf(t))));
         } else {
             // Action bar text is easily overwritten by the server, so also write it to the chat
@@ -542,17 +572,24 @@ public class PayFx implements ClientModInitializer {
         TwitchHud.init(category);
 
         KeyMapping openStats = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.payfx.stats", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
+                "key.payfx.stats", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z /* the key labeled Y on a German keyboard */, category));
 
         // System messages and action bar text (many servers send payments there) ...
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> onMessage(message.getString()));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> Safe.run(() -> onMessage(message.getString())));
         // ... and normal chat messages
-        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> onMessage(message.getString()));
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> Safe.run(() -> onMessage(message.getString())));
 
         // Gesendete Befehle: grosse /pay abfangen
-        ClientSendMessageEvents.ALLOW_COMMAND.register(Guard::allowCommand);
+        ClientSendMessageEvents.ALLOW_COMMAND.register(cmd -> {
+            try {
+                return Guard.allowCommand(cmd);
+            } catch (RuntimeException e) {
+                Safe.log(e);
+                return true;
+            }
+        });
 
-        ClientTickEvents.START_CLIENT_TICK.register(Shortcut::poll);
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> Safe.run(() -> Shortcut.poll(mc)));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (openStats.consumeClick()) {
@@ -561,17 +598,24 @@ public class PayFx implements ClientModInitializer {
             while (openGui.consumeClick()) {
                 if (mc.screen == null && mc.player != null) mc.setScreen(new PayFxScreen());
             }
-            tick(mc);
+            Safe.run(() -> tick(mc));
         });
 
         // Fenster: T-Shortcut im Chat, Klick-Rueckfrage im Auktionshaus
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-            Shortcut.onScreen(client, screen);
+            Safe.run(() -> Shortcut.onScreen(client, screen));
             if (debug && screen instanceof AbstractContainerScreen<?>) {
                 say(client, "Window title: " + screen.getTitle().getString());
             }
             if (screen instanceof AbstractContainerScreen<?>) {
-                ScreenMouseEvents.allowMouseClick(screen).register((sc, click) -> Guard.allowClick(sc, click.x(), click.y()));
+                ScreenMouseEvents.allowMouseClick(screen).register((sc, click) -> {
+                    try {
+                        return Guard.allowClick(sc, click.x(), click.y());
+                    } catch (RuntimeException e) {
+                        Safe.log(e);
+                        return true;
+                    }
+                });
             }
         });
 
@@ -579,7 +623,7 @@ public class PayFx implements ClientModInitializer {
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("payfx", "overlay"),
-                (graphics, deltaTracker) -> hud(graphics, Minecraft.getInstance()));
+                (graphics, deltaTracker) -> Safe.run(() -> hud(graphics, Minecraft.getInstance())));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
             dispatcher.register(ClientCommandManager.literal("payfx")
@@ -660,6 +704,25 @@ public class PayFx implements ClientModInitializer {
                         ctx.getSource().sendFeedback(Component.literal(a == 0 ? "Daily goal off." : "Daily profit goal: " + fmt(a)));
                         return 1;
                     })))
+                .then(nameList("vip", Cfg.vips, "VIP list"))
+                .then(nameList("ignore", Cfg.ignored, "Ignore list"))
+                .then(ClientCommandManager.literal("help").executes(ctx -> {
+                    String[] h = {
+                        "C = menu, Y = statistics, J = Twitch menu",
+                        "/payfx test <amount>   preview an effect",
+                        "/payfx profit | stats | undo | session | export",
+                        "/payfx tax <%> | paytax <%> | goal <amount|off>",
+                        "/payfx expense <amount> | income <amount>",
+                        "/payfx paylist both|received|sent|off",
+                        "/payfx vip add|remove|list <name>  (always at least a medium effect)",
+                        "/payfx ignore add|remove|list <name>  (payment not counted)",
+                        "/payfx layout (move screen elements) | text (own texts)",
+                        "/payfx learn | learn expense | debug | regex",
+                        "/auction start [min] | end | queue | value <amount> | min <amount> | history",
+                        "/twitchhud channel <name> | clientid <id> | token <token> | status | followgoal <n>"};
+                    for (String l : h) ctx.getSource().sendFeedback(Component.literal(l));
+                    return 1;
+                }))
                 .then(ClientCommandManager.literal("layout").executes(ctx -> {
                     Minecraft m = Minecraft.getInstance();
                     m.execute(() -> m.setScreen(new HudLayoutScreen()));
