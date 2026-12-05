@@ -35,7 +35,7 @@ public class AuctionScreen extends Screen {
     }
 
     private void right(GuiGraphics g, String s, int rx, int y, int color) {
-        g.drawString(font, s, rx - font.width(s), y, color);
+        Ui.text(g, font, s, rx - Ui.w(font, s), y, color);
     }
 
     @Override
@@ -50,10 +50,10 @@ public class AuctionScreen extends Screen {
     private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fillGradient(0, 0, width, height, 0xB0050510, 0xE0140A28);
         String title = "P A Y F X   A U C T I O N S";
-        g.drawString(font, title, (width - font.width(title)) / 2, 8, 0xFFFFD166);
+        Ui.text(g, font, title, (width - Ui.w(font, title)) / 2, 8, 0xFFFFD166);
         search.render(g, mx, my, delta);
         if (search.getValue().isEmpty() && !search.isFocused()) {
-            g.drawString(font, "Search item or winner ...", search.getX() + 4, search.getY() + 3, 0xFF6A6A80);
+            Ui.text(g, font, "Search item or winner ...", search.getX() + 4, search.getY() + 3, 0xFF6A6A80);
         }
 
         List<AuctionLog.Rec> list = AuctionLog.search(search.getValue());
@@ -70,11 +70,11 @@ public class AuctionScreen extends Screen {
         g.fill(tx - 5, 41, tx + tw + 5, height - 37, 0xE00C0C16);
         String sum = list.size() + " auctions (" + sold + " sold)   Worth: " + PayFx.fmt(worth)
                 + "   Received: " + PayFx.fmt(got) + "   Result: " + PayFx.fmtSigned(got - worth);
-        g.drawString(font, sum, (width - font.width(sum)) / 2, 44, got - worth >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
+        Ui.text(g, font, sum, (width - Ui.w(font, sum)) / 2, 44, got - worth >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
 
         int top = 58;
         g.fill(tx, top, tx + tw, top + 12, 0xFF2A1A4A);
-        g.drawString(font, "Date / item", tx + 4, top + 2, 0xFFFFD166);
+        Ui.text(g, font, "Date / item", tx + 4, top + 2, 0xFFFFD166);
         right(g, "Winner", tx + tw - 190, top + 2, 0xFFFFD166);
         right(g, "Worth", tx + tw - 110, top + 2, 0xFFFFD166);
         right(g, "Got", tx + tw - 55, top + 2, 0xFFFFD166);
@@ -90,24 +90,24 @@ public class AuctionScreen extends Screen {
             AuctionLog.Rec r = list.get(first + i);
             int y = areaTop + i * rowH;
             String name = FMT.format(Instant.ofEpochMilli(r.ts())) + "  " + r.item();
-            while (name.length() > 4 && font.width(name) > tw - 215) name = name.substring(0, name.length() - 1);
-            g.drawString(font, name, tx + 4, y, 0xFFFFFFFF);
+            while (name.length() > 4 && Ui.w(font, name) > tw - 215) name = name.substring(0, name.length() - 1);
+            Ui.text(g, font, name, tx + 4, y, 0xFFFFFFFF);
             right(g, r.received() > 0 ? r.winner() : "no sale", tx + tw - 190, y, r.received() > 0 ? 0xFFB8B8C8 : 0xFF7A7A90);
             right(g, PayFx.fmt(r.worth()), tx + tw - 110, y, 0xFFFFAA44);
             right(g, PayFx.fmt(r.received()), tx + tw - 55, y, 0xFFFFD166);
             double p = r.profit();
             right(g, r.received() > 0 ? PayFx.fmtSigned(p) : "-", tx + tw - 4, y, p >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
         }
-        if (list.isEmpty()) g.drawString(font, "Nothing found.", tx + 4, areaTop, 0xFF7A7A90);
+        if (list.isEmpty()) Ui.text(g, font, "Nothing found.", tx + 4, areaTop, 0xFF7A7A90);
 
         bx = width / 2 - 60;
         by = height - 30;
         boolean hov = mx >= bx && mx < bx + 120 && my >= by && my < by + 16;
         g.fill(bx, by, bx + 120, by + 16, hov ? 0xFF5A1E1E : 0xFF3A1414);
         String b = "Clear auction log";
-        g.drawString(font, b, bx + (120 - font.width(b)) / 2, by + 4, 0xFFFF9A9A);
+        Ui.text(g, font, b, bx + (120 - Ui.w(font, b)) / 2, by + 4, 0xFFFF9A9A);
         String hint = "Mouse wheel: scroll   ESC: back   |   /auction value <amount> sets the worth of the current item";
-        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 11, 0xFF7A7A90);
+        Ui.text(g, font, hint, (width - Ui.w(font, hint)) / 2, height - 11, 0xFF7A7A90);
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {

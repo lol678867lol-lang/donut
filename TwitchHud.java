@@ -29,7 +29,7 @@ public final class TwitchHud {
     static final int PURPLE = 0xFF9146FF;
 
     static String fit(Font f, String s, int w) {
-        while (s.length() > 1 && f.width(s) > w) s = s.substring(0, s.length() - 1);
+        while (s.length() > 1 && Ui.hw(f, s) > w) s = s.substring(0, s.length() - 1);
         return s;
     }
 
@@ -109,55 +109,55 @@ public final class TwitchHud {
                 if (fl.isEmpty()) fl.add("(none yet)");
             }
         }
-        int w = Math.max(Math.max(f.width(l1), showCh ? f.width(l4) : 0),
-                Math.max(TwCfg.showViewers ? f.width(l2) : 0, TwCfg.showFollowers ? f.width(l3) : 0));
+        int w = Math.max(Math.max(Ui.hw(f, l1), showCh ? Ui.hw(f, l4) : 0),
+                Math.max(TwCfg.showViewers ? Ui.hw(f, l2) : 0, TwCfg.showFollowers ? Ui.hw(f, l3) : 0));
         if (TwCfg.showFollowerList) {
-            w = Math.max(w, f.width("Latest followers"));
-            for (String s : fl) w = Math.max(w, f.width(s));
+            w = Math.max(w, Ui.hw(f, "Latest followers"));
+            for (String s : fl) w = Math.max(w, Ui.hw(f, s));
         }
         String l5 = "Uptime: " + (preview ? "1:23:45" : uptime());
         String l6 = "Follow goal: " + (preview ? "4.5K" : num(TwApi.followers)) + " / " + num((long) TwCfg.followGoal);
         String l7 = "Peak viewers: " + (preview ? "150" : num(TwApi.peak));
-        if (TwCfg.showUptime) w = Math.max(w, f.width(l5));
-        if (TwCfg.showPeak) w = Math.max(w, f.width(l7));
-        if (TwCfg.followGoal > 0) w = Math.max(w, f.width(l6));
+        if (TwCfg.showUptime) w = Math.max(w, Ui.hw(f, l5));
+        if (TwCfg.showPeak) w = Math.max(w, Ui.hw(f, l7));
+        if (TwCfg.followGoal > 0) w = Math.max(w, Ui.hw(f, l6));
         w += 14;
         g.fill(x - 2, y - 2, x + w, y + lines * 10 + 2, 0x90000000);
         g.fill(x - 2, y - 2, x, y + lines * 10 + 2, PURPLE);
         int yy = y;
-        g.drawString(f, l1, x + 4, yy, live ? 0xFFFF4D4D : 0xFF9A9AB0);
+        Ui.htext(g, f, l1, x + 4, yy, live ? 0xFFFF4D4D : 0xFF9A9AB0);
         yy += 10;
         if (TwCfg.showViewers) {
-            g.drawString(f, l2, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l2, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (TwCfg.showFollowers) {
-            g.drawString(f, l3, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l3, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (showCh) {
-            g.drawString(f, l4, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l4, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (TwCfg.showUptime) {
-            g.drawString(f, l5, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l5, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (TwCfg.showPeak) {
-            g.drawString(f, l7, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l7, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (TwCfg.followGoal > 0) {
             double fr = preview ? 0.9 : Math.max(0, Math.min(1, TwApi.followers / TwCfg.followGoal));
             g.fill(x + 2, yy - 1, x + 2 + (int) ((w - 4) * fr), yy + 9, 0x709146FF);
-            g.drawString(f, l6, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, l6, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (TwCfg.showFollowerList) {
-            g.drawString(f, "Latest followers", x + 4, yy, 0xFFD2B0FF);
+            Ui.htext(g, f, "Latest followers", x + 4, yy, 0xFFD2B0FF);
             yy += 10;
             for (String s : fl) {
-                g.drawString(f, s, x + 4, yy, 0xFF66FF99);
+                Ui.htext(g, f, s, x + 4, yy, 0xFF66FF99);
                 yy += 10;
             }
         }
@@ -185,16 +185,16 @@ public final class TwitchHud {
         if (msgs.isEmpty()) {
             String[] s = {"ViewerOne: hello!", "ViewerTwo: nice stream", "ViewerThree: Kappa"};
             int[] c = {0xFFFF6A6A, 0xFF66FF99, 0xFF4DEEEA};
-            for (int i = 0; i < 3; i++) g.drawString(f, s[i], x + 4, y + i * 10, c[i]);
+            for (int i = 0; i < 3; i++) Ui.htext(g, f, s[i], x + 4, y + i * 10, c[i]);
             return;
         }
         for (int i = 0; i < msgs.size(); i++) {
             TwChat.Msg m = msgs.get(i);
             if (m.hl()) g.fill(x - 1, y + i * 10 - 1, x + w - 1, y + i * 10 + 9, 0x70FFD166);
             String name = (TwCfg.showBadges && !m.badge().isEmpty() ? m.badge() + " " : "") + m.name() + ": ";
-            int nw = f.width(name);
-            g.drawString(f, name, x + 4, y + i * 10, m.color());
-            g.drawString(f, fit(f, m.text(), w - nw - 8), x + 4 + nw, y + i * 10, 0xFFFFFFFF);
+            int nw = Ui.hw(f, name);
+            Ui.htext(g, f, name, x + 4, y + i * 10, m.color());
+            Ui.htext(g, f, fit(f, m.text(), w - nw - 8), x + 4 + nw, y + i * 10, 0xFFFFFFFF);
         }
     }
 
@@ -212,6 +212,7 @@ public final class TwitchHud {
 
     static void init(KeyMapping.Category category) {
         TwCfg.load();
+        TwBot.load();
         reconnect();
 
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -220,15 +221,20 @@ public final class TwitchHud {
             while (open.consumeClick()) {
                 if (mc.screen == null && mc.player != null) mc.setScreen(new TwMenuScreen());
             }
+            TwBot.tick();
             String nf;
             while ((nf = TwApi.NEW_FOLLOWS.poll()) != null) {
+                TwBot.onFollow(nf);
                 if (TwCfg.followAlert) followAlert(mc, nf);
             }
             String[] ev;
             while ((ev = TwChat.EVENTS.poll()) != null) {
+                TwBot.onEvent(ev[0], ev[1]);
                 if (TwCfg.eventAlerts) alert(mc, ev[0], ev[1], 1.0F);
             }
         }));
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> TwHelp.register(dispatcher));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("twitchhud", "overlay"),

@@ -73,19 +73,19 @@ public class HudLayoutScreen extends Screen {
             boolean hov = mx >= x && mx < x + BW[id] && my >= y && my < y + BH[id];
             g.fill(x - 1, y - 1, x + BW[id] + 1, y + BH[id] + 1, sel ? (grabbed == id ? 0xFFFFD166 : 0xFFB06CFF) : 0xFF5A5A7A);
             g.fill(x, y, x + BW[id], y + BH[id], hov || sel ? 0xE02A1A4A : 0xE0141420);
-            g.drawString(font, HudPos.NAMES[id], x + 5, y + 5, 0xFFFFFFFF);
-            g.drawString(font, HudPos.custom(id) ? "custom position" : "default position", x + 5, y + 16, 0xFF7A7A90);
+            Ui.text(g, font, HudPos.NAMES[id], x + 5, y + 5, 0xFFFFFFFF);
+            Ui.text(g, font, HudPos.custom(id) ? "custom position" : "default position", x + 5, y + 16, 0xFF7A7A90);
         }
         g.fill(0, height - 40, width, height, 0xF00A0A14);
         String t = grabbed >= 0 ? "Move the mouse, then click to drop it here"
                 : "Click an element to pick it up   |   arrow keys nudge   |   ESC: done";
-        g.drawString(font, t, (width - font.width(t)) / 2, height - 36, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
+        Ui.text(g, font, t, (width - Ui.w(font, t)) / 2, height - 36, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
         resetX = width / 2 - 60;
         resetY = height - 22;
         boolean hov = mx >= resetX && mx < resetX + 120 && my >= resetY && my < resetY + 16;
         g.fill(resetX, resetY, resetX + 120, resetY + 16, hov ? 0xFF5A1E1E : 0xFF3A1414);
         String b = "Reset all positions";
-        g.drawString(font, b, resetX + (120 - font.width(b)) / 2, resetY + 4, 0xFFFF9A9A);
+        Ui.text(g, font, b, resetX + (120 - Ui.w(font, b)) / 2, resetY + 4, 0xFFFF9A9A);
     }
 
     @Override

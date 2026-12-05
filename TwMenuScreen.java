@@ -21,6 +21,7 @@ public class TwMenuScreen extends Screen {
     private static final double[] LINES = {4, 6, 8, 10, 15};
     private static final double[] FADE = {0, 10, 20, 30, 60, 120};
     private static final double[] FGOAL = {0, 100, 500, 1000, 2500, 5000, 10000, 50000};
+    private static final double[] BOTMIN = {0, 5, 10, 15, 20, 30, 45, 60, 120};
     private static final double[] REFRESH = {1, 2, 5, 10, 15, 30, 60, 120};
 
     private abstract static class Row {
@@ -95,6 +96,15 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Twitch chat", () -> TwCfg.showChat, v -> TwCfg.showChat = v));
         rows.add(stepper("Chat lines", LINES, () -> TwCfg.chatLines, v -> TwCfg.chatLines = v, ""));
         rows.add(toggle("Also write chat into Minecraft chat", () -> TwCfg.chatInMc, v -> TwCfg.chatInMc = v));
+        rows.add(header("Chat bot  (writes into your Twitch chat)"));
+        rows.add(toggle("Bot ON / OFF  (needs permission user:write:chat)", () -> TwBot.enabled, v -> TwBot.enabled = v));
+        rows.add(stepper("Timed message every (0 = off, only while live)", BOTMIN, () -> TwBot.timerMin, v -> TwBot.setTimer((int) v), " min"));
+        rows.add(toggle("Thank new followers", () -> TwBot.thankFollow, v -> TwBot.thankFollow = v));
+        rows.add(toggle("Thank subs and gift subs", () -> TwBot.thankSub, v -> TwBot.thankSub = v));
+        rows.add(toggle("Thank raids", () -> TwBot.thankRaid, v -> TwBot.thankRaid = v));
+        rows.add(toggle("Answer !viewers !followers !uptime", () -> TwBot.builtin, v -> TwBot.builtin = v));
+        rows.add(action("Edit bot messages and own commands", "open", () -> Minecraft.getInstance().setScreen(new TwBotScreen())));
+        rows.add(action("Send a test message to my chat", "send", () -> TwBot.send("Test message from PayFX - the bot works!")));
         rows.add(header("Layout"));
         rows.add(action("Move stats and chat on screen", "open", () -> Minecraft.getInstance().setScreen(new TwLayoutScreen())));
         rows.add(header("Connection"));
@@ -107,6 +117,13 @@ public class TwMenuScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
+    private double scroll;
+
+    private int viewTop() { return 34; }
+    private int viewBottom() { return height - 20; }
+    private int contentHeight() { return rows.size() * ROW + 64; }
+    private double maxScroll() { return Math.max(0, contentHeight() + 10 - (viewBottom() - viewTop())); }
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         try {
@@ -116,46 +133,66 @@ public class TwMenuScreen extends Screen {
         }
     }
 
+    private void line(GuiGraphics g, String s, int x, int y, int color) {
+        if (y >= viewTop() && y + 9 <= viewBottom()) Ui.text(g, font, s, x, y, color);
+    }
+
     private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fillGradient(0, 0, width, height, 0xB0050510, 0xE0140A28);
         x0 = (width - W) / 2;
-        top = 34;
+        top = viewTop();
+        scroll = Math.max(-maxScroll(), Math.min(0, scroll));
+        int vb = viewBottom();
         String title = "T W I T C H H U D";
-        g.drawString(font, title, (width - font.width(title)) / 2, 10, TwitchHud.PURPLE);
-        g.fill(x0 - 5, top - 5, x0 + W + 5, top + rows.size() * ROW + 5, 0x609146FF);
-        g.fill(x0 - 4, top - 4, x0 + W + 4, top + rows.size() * ROW + 4, 0xE00C0C16);
-        int y = top;
+        Ui.text(g, font, title, (width - Ui.w(font, title)) / 2, 10, TwitchHud.PURPLE);
+        g.fill(x0 - 5, top - 5, x0 + W + 5, vb + 3, 0x609146FF);
+        g.fill(x0 - 4, top - 4, x0 + W + 4, vb + 2, 0xE00C0C16);
+        int y = top + (int) scroll;
         for (Row r : rows) {
-            if (r.header()) {
-                g.fill(x0, y + 3, x0 + W, y + ROW - 1, 0xFF22163F);
-                g.fill(x0, y + 3, x0 + 3, y + ROW - 1, TwitchHud.PURPLE);
-                g.drawString(font, r.label.toUpperCase(), x0 + 9, y + 6, 0xFFD2B0FF);
-            } else {
-                boolean hov = mx >= x0 && mx < x0 + W && my >= y && my < y + ROW - 1;
-                g.fill(x0, y, x0 + W, y + ROW - 1, hov ? 0xFF20202F : 0xFF14141E);
-                g.drawString(font, r.label, x0 + 9, y + 5, 0xFFE8E8F4);
-                String v = r.value();
-                g.drawString(font, v, x0 + W - 8 - font.width(v), y + 5, r.color());
+            if (y >= top && y + ROW - 1 <= vb) {
+                if (r.header()) {
+                    g.fill(x0, y + 3, x0 + W, y + ROW - 1, 0xFF22163F);
+                    g.fill(x0, y + 3, x0 + 3, y + ROW - 1, TwitchHud.PURPLE);
+                    Ui.text(g, font, r.label.toUpperCase(), x0 + 9, y + 6, 0xFFD2B0FF);
+                } else {
+                    boolean hov = mx >= x0 && mx < x0 + W && my >= y && my < y + ROW - 1 && my >= top && my < vb;
+                    g.fill(x0, y, x0 + W, y + ROW - 1, hov ? 0xFF20202F : 0xFF14141E);
+                    Ui.text(g, font, r.label, x0 + 9, y + 5, 0xFFE8E8F4);
+                    String v = r.value();
+                    Ui.text(g, font, v, x0 + W - 8 - Ui.w(font, v), y + 5, r.color());
+                }
             }
             y += ROW;
         }
         y += 10;
-        g.drawString(font, "Channel: " + (TwCfg.channel.isEmpty() ? "(not set)" : TwCfg.channel), x0, y, 0xFFFFFFFF);
-        g.drawString(font, "Chat: " + TwChat.status, x0, y + 12, 0xFFB8B8C8);
-        g.drawString(font, "Stats: " + TwApi.status, x0, y + 24, 0xFFB8B8C8);
-        g.drawString(font, "Set up with commands:  /twitchhud channel <name>   /twitchhud clientid <id>   /twitchhud token <token>", x0, y + 40, 0xFF7A7A90);
-        String hint = "Click a row: switch / change value   ESC / J: close";
-        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 12, 0xFF7A7A90);
+        line(g, "Channel: " + (TwCfg.channel.isEmpty() ? "(not set)" : TwCfg.channel), x0, y, 0xFFFFFFFF);
+        line(g, "Chat: " + TwChat.status, x0, y + 12, 0xFFB8B8C8);
+        line(g, "Stats: " + TwApi.status, x0, y + 24, 0xFFB8B8C8);
+        line(g, "Bot: " + TwBot.status, x0, y + 36, 0xFFB8B8C8);
+        line(g, "Help: /twitch tutorial   and   /twitch help", x0, y + 48, 0xFF7A7A90);
+
+        // scrollbar
+        double max = maxScroll();
+        if (max > 0) {
+            int viewH = vb - top;
+            int barH = Math.max(20, (int) (viewH * (double) viewH / (viewH + max)));
+            int barY = top + (int) ((-scroll / max) * (viewH - barH));
+            g.fill(x0 + W + 8, top, x0 + W + 11, vb, 0x40FFFFFF);
+            g.fill(x0 + W + 8, barY, x0 + W + 11, barY + barH, 0xFF9146FF);
+        }
+        String hint = "Click a row: switch / change value   Mouse wheel / arrow keys: scroll   ESC / J: close";
+        Ui.text(g, font, hint, (width - Ui.w(font, hint)) / 2, height - 12, 0xFF7A7A90);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        if (mx >= x0 && mx < x0 + W && my >= top) {
-            int i = (int) ((my - top) / ROW);
+        if (mx >= x0 && mx < x0 + W && my >= top && my < viewBottom()) {
+            int i = (int) Math.floor((my - top - scroll) / ROW);
             if (i >= 0 && i < rows.size() && !rows.get(i).header()) {
                 rows.get(i).click(mx < x0 + W - 70 ? -1 : 1);
                 TwCfg.save();
+                TwBot.save();
                 return true;
             }
         }
@@ -163,9 +200,27 @@ public class TwMenuScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        scroll += scrollY * 24.0;
+        scroll = Math.max(-maxScroll(), Math.min(0, scroll));
+        return true;
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_J) {
+        int k = event.key();
+        if (k == GLFW.GLFW_KEY_J) {
             onClose();
+            return true;
+        }
+        if (k == GLFW.GLFW_KEY_DOWN || k == GLFW.GLFW_KEY_PAGE_DOWN) {
+            scroll -= k == GLFW.GLFW_KEY_DOWN ? 24 : 150;
+            scroll = Math.max(-maxScroll(), Math.min(0, scroll));
+            return true;
+        }
+        if (k == GLFW.GLFW_KEY_UP || k == GLFW.GLFW_KEY_PAGE_UP) {
+            scroll += k == GLFW.GLFW_KEY_UP ? 24 : 150;
+            scroll = Math.max(-maxScroll(), Math.min(0, scroll));
             return true;
         }
         return super.keyPressed(event);

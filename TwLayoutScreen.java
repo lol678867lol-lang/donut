@@ -80,7 +80,7 @@ public class TwLayoutScreen extends Screen {
         String t = grabbed >= 0 ? "Move the mouse, then click to drop it here"
                 : "Click the stats block or the chat to pick it up   |   arrow keys nudge   |   ESC: done";
         g.fill(0, height - 20, width, height, 0xF00A0A14);
-        g.drawString(font, t, (width - font.width(t)) / 2, height - 14, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
+        Ui.text(g, font, t, (width - Ui.w(font, t)) / 2, height - 14, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
     }
 
     @Override

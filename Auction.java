@@ -254,16 +254,16 @@ final class Auction {
             head += String.format("  [%d:%02d]", left / 60, left % 60);
         }
         if (!QUEUE.isEmpty()) head += "  (+" + QUEUE.size() + " waiting)";
-        g.drawString(mc.font, head, cust ? ax : W - mc.font.width(head) - 6, y, 0xFFFFD166);
+        Ui.htext(g, mc.font, head, cust ? ax : W - Ui.hw(mc.font, head) - 6, y, 0xFFFFD166);
         y += 11;
         if (r.isEmpty()) {
             String s = "no bids yet";
-            g.drawString(mc.font, s, cust ? ax : W - mc.font.width(s) - 6, y, 0xFFB8B8C8);
+            Ui.htext(g, mc.font, s, cust ? ax : W - Ui.hw(mc.font, s) - 6, y, 0xFFB8B8C8);
             return;
         }
         for (int i = 0; i < Math.min(5, r.size()); i++) {
             String s = (i == 0 ? "> " : (i + 1) + ". ") + r.get(i).getKey() + "  " + PayFx.fmt(r.get(i).getValue());
-            g.drawString(mc.font, s, cust ? ax : W - mc.font.width(s) - 6, y, i == 0 ? 0xFF66FF99 : 0xFFFFFFFF);
+            Ui.htext(g, mc.font, s, cust ? ax : W - Ui.hw(mc.font, s) - 6, y, i == 0 ? 0xFF66FF99 : 0xFFFFFFFF);
             y += 10;
         }
     }

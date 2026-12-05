@@ -31,6 +31,11 @@ final class History {
         try {
             Path f = file();
             if (!Files.exists(f)) return;
+            try {
+                // safety copy of the ledger on every start
+                Files.copy(f, f.resolveSibling("payfx-history.bak"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception ignored) {
+            }
             for (String line : Files.readAllLines(f)) {
                 String[] p = line.split(";");
                 if (p.length < 3) continue;
@@ -218,7 +223,7 @@ final class History {
         g.fill(x, y, x + w, y + 6, 0xFF2A2A3A);
         g.fill(x, y, x + (int) (w * f), y + 6, f >= 1 ? 0xFF3DDC84 : 0xFFFFD166);
         String s = "Goal " + PayFx.fmtSigned(n) + " / " + PayFx.fmt(Cfg.goal);
-        g.drawString(mc.font, s, x + (w - mc.font.width(s)) / 2, y + 9, 0xFFFFFFFF);
+        Ui.htext(g, mc.font, s, x + (w - Ui.hw(mc.font, s)) / 2, y + 9, 0xFFFFFFFF);
     }
 
     /** Pay list on the screen: the last 5 payments (green = received, red = sent), filtered by Cfg.payListMode. */
@@ -236,7 +241,7 @@ final class History {
             if (e.name().startsWith("Auction: ")) continue;
             if (e.income() ? mode.equals("sent") : mode.equals("received")) continue;
             String s = (e.income() ? "+" : "-") + PayFx.fmt(e.amount()) + "  " + e.name();
-            g.drawString(mc.font, s, right ? W - mc.font.width(s) - 6 : lx, y, e.income() ? 0xFF66FF99 : 0xFFFF6A6A);
+            Ui.htext(g, mc.font, s, right ? W - Ui.hw(mc.font, s) - 6 : lx, y, e.income() ? 0xFF66FF99 : 0xFFFF6A6A);
             y += 10;
             shown++;
         }
@@ -248,8 +253,8 @@ final class History {
         double n = net(sessionStart);
         String s = "Session profit: " + PayFx.fmtSigned(n);
         int hx = HudPos.x(HudPos.PROFIT, 6), hy = HudPos.y(HudPos.PROFIT, 6);
-        g.drawString(mc.font, s, hx, hy, n >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
+        Ui.htext(g, mc.font, s, hx, hy, n >= 0 ? 0xFF66FF99 : 0xFFFF6A6A);
         String t = "Tax lost: -" + PayFx.fmt(tax(sessionStart)) + "  (in " + Cfg.taxPercent + "% / out " + Cfg.payTaxPercent + "%)";
-        g.drawString(mc.font, t, hx, hy + 12, 0xFFFFAA44);
+        Ui.htext(g, mc.font, t, hx, hy + 12, 0xFFFFAA44);
     }
 }

@@ -99,6 +99,9 @@ public class PayFxScreen extends Screen {
         rows.add(action(">> MOVE SCREEN ELEMENTS <<", "open", () -> Minecraft.getInstance().setScreen(new HudLayoutScreen())));
         rows.add(action(">> TWITCH (viewers, chat) <<", "open", () -> Minecraft.getInstance().setScreen(new TwMenuScreen())));
         rows.add(action(">> TEXT EDITOR (own texts) <<", "open", () -> Minecraft.getInstance().setScreen(new TextEditorScreen())));
+        rows.add(toggle("Summary in chat when joining", () -> Cfg.joinSummary, v -> Cfg.joinSummary = v));
+        rows.add(toggle("Modern font on screen: HUD + texts (OFF = Minecraft)", () -> Cfg.hudFont, v -> Cfg.hudFont = v));
+        rows.add(toggle("Modern font in menus  (OFF = Minecraft font)", () -> Cfg.modernFont, v -> Cfg.modernFont = v));
         rows.add(header("Payment effects"));
         rows.add(toggle("Effects (master switch)", () -> Cfg.effects, v -> Cfg.effects = v));
         rows.add(toggle("Sounds", () -> Cfg.sounds, v -> Cfg.sounds = v));
@@ -263,7 +266,7 @@ public class PayFxScreen extends Screen {
                 if (r.header()) {
                     g.fill(x0, y + 3, x0 + W, y + ROW - 1, 0xFF22163F);
                     g.fill(x0, y + 3, x0 + 3, y + ROW - 1, accent(idx * 0.7));
-                    g.drawString(font, r.label().toUpperCase(), x0 + 9, y + 6, 0xFFFFD166);
+                    Ui.text(g, font, r.label().toUpperCase(), x0 + 9, y + 6, 0xFFFFD166);
                 } else {
                     String v = r.value();
                     boolean hov = mx >= x0 && mx < x0 + W && my >= Math.max(y, TOP - 4) && my < Math.min(y + ROW - 1, listBottom);
@@ -272,11 +275,11 @@ public class PayFxScreen extends Screen {
                         int c1 = hov ? 0xFF6A3FC0 : 0xFF4A2A90, c2 = hov ? 0xFFB07A20 : 0xFF8A5A10;
                         g.fillGradient(x0, y, x0 + W, y + ROW - 1, c1, c2);
                         String t = r.label().replace(">>", "").replace("<<", "").trim();
-                        g.drawString(font, t, x0 + (W - font.width(t)) / 2, y + 5, 0xFFFFFFFF);
+                        Ui.text(g, font, t, x0 + (W - Ui.w(font, t)) / 2, y + 5, 0xFFFFFFFF);
                     } else {
                         g.fill(x0, y, x0 + W, y + ROW - 1, hov ? 0xFF20202F : 0xFF14141E);
                         if (hov) g.fill(x0, y, x0 + 2, y + ROW - 1, accent(idx * 0.3));
-                        g.drawString(font, r.label(), x0 + 9, y + 5, 0xFFE8E8F4);
+                        Ui.text(g, font, r.label(), x0 + 9, y + 5, 0xFFE8E8F4);
                         if (v.equals("ON") || v.equals("OFF")) {
                             boolean on = v.equals("ON");
                             int px = x0 + W - 34, py = y + 4;
@@ -286,15 +289,15 @@ public class PayFxScreen extends Screen {
                             String mid = v.substring(1, v.length() - 1).trim();
                             boolean leftHalf = mx < x0 + W - 70;
                             int rx = x0 + W - 8;
-                            g.drawString(font, ">", rx - font.width(">"), y + 5, hov && !leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
-                            int mrx = rx - font.width(">") - 6;
-                            g.drawString(font, mid, mrx - font.width(mid), y + 5, 0xFFFFFFFF);
-                            g.drawString(font, "<", mrx - font.width(mid) - 6 - font.width("<"), y + 5, hov && leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
+                            Ui.text(g, font, ">", rx - Ui.w(font, ">"), y + 5, hov && !leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
+                            int mrx = rx - Ui.w(font, ">") - 6;
+                            Ui.text(g, font, mid, mrx - Ui.w(font, mid), y + 5, 0xFFFFFFFF);
+                            Ui.text(g, font, "<", mrx - Ui.w(font, mid) - 6 - Ui.w(font, "<"), y + 5, hov && leftHalf ? 0xFFFFFFFF : 0xFFFFD166);
                         } else if (!v.isEmpty()) {
-                            int bw = font.width(v) + 12;
+                            int bw = Ui.w(font, v) + 12;
                             int bxx = x0 + W - 8 - bw;
                             g.fill(bxx, y + 2, bxx + bw, y + ROW - 3, hov ? 0xFF3A2A66 : 0xFF2A1A4A);
-                            g.drawString(font, v, bxx + 6, y + 5, r.color());
+                            Ui.text(g, font, v, bxx + 6, y + 5, r.color());
                         }
                     }
                 }
@@ -319,22 +322,22 @@ public class PayFxScreen extends Screen {
         g.fill(0, TOP - 7, width, TOP - 6, accent(0));
         g.fill(0, listBottom + 2, width, height, 0xF00A0A14);
         g.fill(0, listBottom + 2, width, listBottom + 3, accent(1.5));
-        g.drawString(font, "Auction house window title (part of the title, e.g. auction)", x0, height - 76, 0xFFB8B8C8);
-        g.drawString(font, "Payment pattern (regex with name / num / suf)" + (rxOk ? "" : "  - INVALID"), x0, height - 50, rxOk ? 0xFFB8B8C8 : 0xFFFF6A6A);
+        Ui.text(g, font, "Auction house window title (part of the title, e.g. auction)", x0, height - 76, 0xFFB8B8C8);
+        Ui.text(g, font, "Payment pattern (regex with name / num / suf)" + (rxOk ? "" : "  - INVALID"), x0, height - 50, rxOk ? 0xFFB8B8C8 : 0xFFFF6A6A);
         ahBox.render(g, mx, my, delta);
         rxBox.render(g, mx, my, delta);
 
         String title = "P A Y F X";
-        int tx = (width - font.width(title)) / 2;
+        int tx = (width - Ui.w(font, title)) / 2;
         for (int i = 0; i < title.length(); i++) {
             String ch = title.substring(i, i + 1);
-            g.drawString(font, ch, tx, 10, accent(i * 0.5));
-            tx += font.width(ch);
+            Ui.text(g, font, ch, tx, 10, accent(i * 0.5));
+            tx += Ui.w(font, ch);
         }
         String sub = "Payment effects, auctions & profit tracker";
-        g.drawString(font, sub, (width - font.width(sub)) / 2, 22, 0xFF7A7A90);
+        Ui.text(g, font, sub, (width - Ui.w(font, sub)) / 2, 22, 0xFF7A7A90);
         String hint = "Click a row: switch / change value (left of value = lower, right = higher)   Wheel: scroll   C / ESC: close";
-        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 14, 0xFF7A7A90);
+        Ui.text(g, font, hint, (width - Ui.w(font, hint)) / 2, height - 14, 0xFF7A7A90);
     }
 
     @Override

@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -416,7 +417,21 @@ public class PayFx implements ClientModInitializer {
 
     private static int goalTicks;
 
+    private static volatile boolean welcomePending = true;
+
+    /** Short money summary in chat, shown once after joining a world. */
+    private static void welcome(Minecraft mc) {
+        welcomePending = false;
+        if (!Cfg.joinSummary) return;
+        long day = History.startOfToday();
+        double today = History.net(day);
+        say(mc, "Today: " + fmtSigned(today) + "   |   all time: " + fmtSigned(History.net(0))
+                + "   |   tax paid today: " + fmt(History.tax(day)));
+        if (Cfg.goal > 0) say(mc, "Goal: " + fmt(Cfg.goal) + "  (open the statistics with Y)");
+    }
+
     private static void tick(Minecraft mc) {
+        if (welcomePending && mc.player != null && mc.level != null) welcome(mc);
         Auction.tick(mc);
         if (++goalTicks >= 20) {
             goalTicks = 0;
@@ -535,13 +550,13 @@ public class PayFx implements ClientModInitializer {
         if (y < -22) return;
         double shown = amount * Math.min(1.0, age / 40.0);
         String s = "+" + fmt(shown) + "   from " + payer;
-        int w = mc.font.width(s) + 40;
+        int w = Ui.hw(mc.font, s) + 40;
         int x = (W - w) / 2;
         int c = colorOf(tier);
         if (tier == Tier.CRAZY) c = hsv((age % 40) / 40.0F);
         g.fill(x - 2, y - 2, x + w + 2, y + 20, 0xFF000000 | c);
         g.fill(x, y, x + w, y + 18, 0xF0101018);
-        g.drawString(mc.font, s, x + 20, y + 5, 0xFF000000 | c);
+        Ui.htext(g, mc.font, s, x + 20, y + 5, 0xFF000000 | c);
         int sx = x + (age * 6) % (w + 60) - 30;
         int s1 = Math.max(x, sx), s2 = Math.min(x + w, sx + 16);
         if (s2 > s1) g.fill(s1, y, s2, y + 18, 0x40FFFFFF);
@@ -607,6 +622,7 @@ public class PayFx implements ClientModInitializer {
     public void onInitializeClient() {
         Cfg.load();
         History.load();
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> welcomePending = true);
         AuctionLog.load();
         TextHud.load();
         try {

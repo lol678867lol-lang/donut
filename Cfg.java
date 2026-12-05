@@ -34,6 +34,9 @@ final class Cfg {
     static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
     static boolean recordAlert = true;
     static double goal = 0;              // daily profit goal (0 = off)
+    static boolean joinSummary = true;    // chat summary when you join a world
+    static boolean hudFont = false;       // modern font on the game screen (HUD, own texts)
+    static boolean modernFont = true;     // smooth font in menus
     static double intensity = 1;         // particle amount multiplier
     static double payListCount = 5;      // entries in the pay list
     static String payListSide = "left";  // left / right
@@ -92,6 +95,9 @@ final class Cfg {
                 posY[i] = Double.parseDouble(p.getProperty("posY" + i, "-1"));
             }
             payTaxPercent = Double.parseDouble(p.getProperty("payTaxPercent", "2"));
+            modernFont = Boolean.parseBoolean(p.getProperty("modernFont", "true"));
+            hudFont = Boolean.parseBoolean(p.getProperty("hudFont", "false"));
+            joinSummary = Boolean.parseBoolean(p.getProperty("joinSummary", "true"));
             intensity = Double.parseDouble(p.getProperty("intensity", "1"));
             payListSide = p.getProperty("payListSide", "left");
             auctionSnipe = Double.parseDouble(p.getProperty("auctionSnipe", "0"));
@@ -138,6 +144,9 @@ final class Cfg {
                 p.setProperty("posY" + i, Double.toString(posY[i]));
             }
             p.setProperty("payTaxPercent", Double.toString(payTaxPercent));
+            p.setProperty("modernFont", Boolean.toString(modernFont));
+            p.setProperty("hudFont", Boolean.toString(hudFont));
+            p.setProperty("joinSummary", Boolean.toString(joinSummary));
             p.setProperty("intensity", Double.toString(intensity));
             p.setProperty("payListSide", payListSide);
             p.setProperty("auctionSnipe", Double.toString(auctionSnipe));

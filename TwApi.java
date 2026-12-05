@@ -33,6 +33,11 @@ final class TwApi {
     private static String cachedLogin = "";
     private static String cachedId = "";
 
+    /** Twitch user id of the channel (empty until the first API refresh worked). */
+    static String channelId() {
+        return cachedId;
+    }
+
     static synchronized void restart() {
         stop = true;
         if (thread != null) thread.interrupt();

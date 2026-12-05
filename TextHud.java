@@ -2,6 +2,7 @@ package de.payfx;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.nio.file.Files;
@@ -19,6 +20,7 @@ final class TextHud {
         String text;
         double fx, fy;   // position as a fraction of the screen (0..1), so it works at every resolution
         int color;
+        int effect;      // index into EFFECTS
 
         T(String text, double fx, double fy, int color) {
             this.text = text;
@@ -29,6 +31,7 @@ final class TextHud {
     }
 
     static final int[] PALETTE = {0xFFFFFFFF, 0xFFFFD166, 0xFF66FF99, 0xFFFF6A6A, 0xFF4DEEEA, 0xFFB06CFF, 0xFFFFAA44};
+    static final String[] EFFECTS = {"None", "Shadow", "Outline", "Rainbow", "Wave", "Pulse", "Blink", "Shine"};
     static final List<T> LIST = new ArrayList<>();
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -41,6 +44,14 @@ final class TextHud {
             Path f = file();
             if (!Files.exists(f)) return;
             for (String line : Files.readAllLines(f)) {
+                if (line.startsWith("v2;")) {
+                    String[] p = line.substring(3).split(";", 5);
+                    if (p.length < 5) continue;
+                    T t = new T(p[4], Double.parseDouble(p[0]), Double.parseDouble(p[1]), Integer.parseInt(p[2]));
+                    t.effect = Math.max(0, Math.min(EFFECTS.length - 1, Integer.parseInt(p[3])));
+                    LIST.add(t);
+                    continue;
+                }
                 String[] p = line.split(";", 4);
                 if (p.length < 4) continue;
                 LIST.add(new T(p[3], Double.parseDouble(p[0]), Double.parseDouble(p[1]), Integer.parseInt(p[2])));
@@ -53,7 +64,7 @@ final class TextHud {
         try {
             StringBuilder sb = new StringBuilder();
             for (T t : LIST) {
-                sb.append(t.fx).append(';').append(t.fy).append(';').append(t.color).append(';')
+                sb.append("v2;").append(t.fx).append(';').append(t.fy).append(';').append(t.color).append(';').append(t.effect).append(';')
                         .append(t.text.replace('\n', ' ').replace('\r', ' ')).append('\n');
             }
             Files.writeString(file(), sb.toString());
@@ -94,7 +105,78 @@ final class TextHud {
         if (LIST.isEmpty() || mc.screen instanceof TextEditorScreen) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
         for (T t : LIST) {
-            g.drawString(mc.font, resolve(t.text), (int) (t.fx * W), (int) (t.fy * H), t.color);
+            draw(g, mc.font, resolve(t.text), (int) (t.fx * W), (int) (t.fy * H), t.color, t.effect);
+        }
+    }
+
+    private static int hsv(float h, float s, float v) {
+        h = h - (float) Math.floor(h);
+        float c = v * s, x = c * (1 - Math.abs((h * 6) % 2 - 1)), m = v - c;
+        float r, gr, b;
+        int k = (int) (h * 6);
+        switch (k) {
+            case 0 -> { r = c; gr = x; b = 0; }
+            case 1 -> { r = x; gr = c; b = 0; }
+            case 2 -> { r = 0; gr = c; b = x; }
+            case 3 -> { r = 0; gr = x; b = c; }
+            case 4 -> { r = x; gr = 0; b = c; }
+            default -> { r = c; gr = 0; b = x; }
+        }
+        return 0xFF000000 | ((int) ((r + m) * 255) << 16) | ((int) ((gr + m) * 255) << 8) | (int) ((b + m) * 255);
+    }
+
+    private static int scale(int argb, float f) {
+        f = Math.max(0, Math.min(1.4F, f));
+        int r = Math.min(255, (int) (((argb >> 16) & 255) * f));
+        int gr = Math.min(255, (int) (((argb >> 8) & 255) * f));
+        int b = Math.min(255, (int) ((argb & 255) * f));
+        return 0xFF000000 | (r << 16) | (gr << 8) | b;
+    }
+
+    /** Draws a text with one of the EFFECTS (also used by the editor so the preview matches). */
+    static void draw(GuiGraphics g, Font font, String s, int x, int y, int color, int effect) {
+        long now = System.currentTimeMillis();
+        switch (effect) {
+            case 1 -> {
+                Ui.htext(g, font, s, x + 1, y + 1, 0xFF000000);
+                Ui.htext(g, font, s, x, y, color);
+            }
+            case 2 -> {
+                Ui.htext(g, font, s, x - 1, y, 0xFF000000);
+                Ui.htext(g, font, s, x + 1, y, 0xFF000000);
+                Ui.htext(g, font, s, x, y - 1, 0xFF000000);
+                Ui.htext(g, font, s, x, y + 1, 0xFF000000);
+                Ui.htext(g, font, s, x, y, color);
+            }
+            case 3, 4, 7 -> {
+                int cx = x;
+                for (int i = 0; i < s.length(); i++) {
+                    String ch = String.valueOf(s.charAt(i));
+                    int col = color, dy = 0;
+                    if (effect == 3) col = hsv(now / 2500.0F - i * 0.06F, 0.75F, 1.0F);
+                    if (effect == 4) dy = (int) Math.round(Math.sin(now / 180.0 + i * 0.6) * 2.5);
+                    if (effect == 7) {
+                        double d = ((now / 40.0) % (s.length() + 14)) - 7 - i;
+                        col = scale(color, 1.0F + (float) Math.max(0, 0.45 - Math.abs(d) * 0.12));
+                        if (Math.abs(d) < 1.5) col = 0xFFFFFFFF;
+                    }
+                    Ui.htext(g, font, ch, cx + 1, y + dy + 1, 0xFF000000);
+                    Ui.htext(g, font, ch, cx, y + dy, col);
+                    cx += Ui.hw(font, ch);
+                }
+            }
+            case 5 -> {
+                float f = 0.65F + 0.35F * (float) Math.sin(now / 260.0);
+                Ui.htext(g, font, s, x + 1, y + 1, 0xFF000000);
+                Ui.htext(g, font, s, x, y, scale(color, f));
+            }
+            case 6 -> {
+                if ((now / 450) % 2 == 0) {
+                    Ui.htext(g, font, s, x + 1, y + 1, 0xFF000000);
+                    Ui.htext(g, font, s, x, y, color);
+                }
+            }
+            default -> Ui.htext(g, font, s, x, y, color);
         }
     }
 }

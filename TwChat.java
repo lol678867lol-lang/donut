@@ -134,6 +134,7 @@ final class TwChat {
             int[] pal = {0xFFFF6A6A, 0xFF66FF99, 0xFF4DEEEA, 0xFFFFD166, 0xFFB06CFF, 0xFFFFAA44};
             color = pal[Math.abs(name.hashCode()) % pal.length];
         }
+        TwBot.onChat(name, text);
         String bits = tag(tags, "bits");
         if (!bits.isEmpty() && TwCfg.eventAlerts) EVENTS.add(new String[]{"BITS!", (name.isEmpty() ? "?" : name) + " cheered " + bits});
         if (TwCfg.hideCommands && text.startsWith("!")) return;

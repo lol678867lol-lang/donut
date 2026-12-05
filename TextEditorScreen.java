@@ -55,7 +55,7 @@ public class TextEditorScreen extends Screen {
 
     private boolean over(TextHud.T t, double mx, double my) {
         int x = px(t), y = py(t);
-        int w = Math.max(20, font.width(TextHud.resolve(t.text)));
+        int w = Math.max(20, Ui.hw(font, TextHud.resolve(t.text)));
         return mx >= x - 2 && mx < x + w + 2 && my >= y - 2 && my < y + 11;
     }
 
@@ -83,16 +83,16 @@ public class TextEditorScreen extends Screen {
             String s = TextHud.resolve(t.text);
             int x = px(t), y = py(t);
             if (t == sel) {
-                int w = font.width(s);
+                int w = Ui.hw(font, s);
                 g.fill(x - 3, y - 3, x + w + 3, y + 12, grabbed ? 0x80FFD166 : 0x60B06CFF);
             } else if (over(t, mx, my)) {
-                g.fill(x - 2, y - 2, x + font.width(s) + 2, y + 11, 0x30FFFFFF);
+                g.fill(x - 2, y - 2, x + Ui.hw(font, s) + 2, y + 11, 0x30FFFFFF);
             }
-            g.drawString(font, s, x, y, t.color);
+            TextHud.draw(g, font, s, x, y, t.color, t.effect);
         }
         if (TextHud.LIST.isEmpty()) {
             String e = "No texts yet - click \"+ Add text\" below.";
-            g.drawString(font, e, (width - font.width(e)) / 2, height / 2 - 20, 0xFF9A9AB0);
+            Ui.text(g, font, e, (width - Ui.w(font, e)) / 2, height / 2 - 20, 0xFF9A9AB0);
         }
 
         // bottom bar
@@ -101,23 +101,23 @@ public class TextEditorScreen extends Screen {
         String help = grabbed ? "Move the mouse, then click to drop the text here"
                 : "Click a text to pick it up   |   arrow keys nudge   |   placeholders: {profit} {today} {all} {tax} {income} {expenses} {goal} {time} {leader} {item} {clock}";
         String shown = help;
-        while (font.width(shown) > width - 10 && shown.length() > 10) shown = shown.substring(0, shown.length() - 1);
-        g.drawString(font, shown, 6, height - 76, grabbed ? 0xFFFFD166 : 0xFF9A9AB0);
-        g.drawString(font, sel == null ? "Select a text to edit what it says:" : "What the text says:", box.getX(), height - 68, 0xFFB8B8C8);
+        while (Ui.w(font, shown) > width - 10 && shown.length() > 10) shown = shown.substring(0, shown.length() - 1);
+        Ui.text(g, font, shown, 6, height - 76, grabbed ? 0xFFFFD166 : 0xFF9A9AB0);
+        Ui.text(g, font, sel == null ? "Select a text to edit what it says:" : "What the text says:   (effect: " + TextHud.EFFECTS[sel.effect] + ")", box.getX(), height - 68, 0xFFB8B8C8);
         box.render(g, mx, my, delta);
 
         btnY = height - 34;
-        String[] names = {"+ Add text", "Delete", "Color", "Done"};
-        int bw = 80, gap = 8;
+        String[] names = {"+ Add text", "Delete", "Color", "Effect", "Done"};
+        int bw = 72, gap = 8;
         int total = names.length * bw + (names.length - 1) * gap;
         int x0 = (width - total) / 2;
         for (int i = 0; i < names.length; i++) {
             int x = x0 + i * (bw + gap);
             boolean hov = mx >= x && mx < x + bw && my >= btnY && my < btnY + 18;
-            int base = i == 1 ? 0xFF3A1414 : (i == 3 ? 0xFF1E4A2E : 0xFF2A1A4A);
+            int base = i == 1 ? 0xFF3A1414 : (i == 4 ? 0xFF1E4A2E : 0xFF2A1A4A);
             g.fill(x, btnY, x + bw, btnY + 18, hov ? base + 0x00181818 : base);
             if (i == 2 && sel != null) g.fill(x + 4, btnY + 14, x + bw - 4, btnY + 16, sel.color);
-            g.drawString(font, names[i], x + (bw - font.width(names[i])) / 2, btnY + 5, 0xFFFFFFFF);
+            Ui.text(g, font, names[i], x + (bw - Ui.w(font, names[i])) / 2, btnY + 5, 0xFFFFFFFF);
         }
     }
 
@@ -131,17 +131,21 @@ public class TextEditorScreen extends Screen {
             return true;
         }
         if (my >= btnY && my < btnY + 18) {
-            int bw = 80, gap = 8;
-            int total = 4 * bw + 3 * gap;
+            int bw = 72, gap = 8;
+            int total = 5 * bw + 4 * gap;
             int x0 = (width - total) / 2;
             int i = (int) ((mx - x0) / (bw + gap));
             double within = (mx - x0) - i * (bw + gap);
-            if (mx >= x0 && i >= 0 && i < 4 && within < bw) {
+            if (mx >= x0 && i >= 0 && i < 5 && within < bw) {
                 switch (i) {
                     case 0 -> {
-                        TextHud.T t = new TextHud.T("Profit: {profit}", 0.4, 0.12 + 0.04 * (TextHud.LIST.size() % 8), TextHud.PALETTE[1]);
+                        TextHud.T t = new TextHud.T("New text", 0.4, 0.12 + 0.04 * (TextHud.LIST.size() % 8), TextHud.PALETTE[1]);
                         TextHud.LIST.add(t);
                         select(t);
+                        // ready to type: the box is focused and the placeholder text is fully selected
+                        setFocused(box);
+                        box.setFocused(true);
+                        box.setHighlightPos(0);
                         TextHud.save();
                     }
                     case 1 -> {
@@ -156,6 +160,12 @@ public class TextEditorScreen extends Screen {
                             int k = 0;
                             for (int c = 0; c < TextHud.PALETTE.length; c++) if (TextHud.PALETTE[c] == sel.color) k = c;
                             sel.color = TextHud.PALETTE[(k + 1) % TextHud.PALETTE.length];
+                            TextHud.save();
+                        }
+                    }
+                    case 3 -> {
+                        if (sel != null) {
+                            sel.effect = (sel.effect + 1) % TextHud.EFFECTS.length;
                             TextHud.save();
                         }
                     }
