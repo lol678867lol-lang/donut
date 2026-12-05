@@ -341,6 +341,37 @@ public class PayFx implements ClientModInitializer {
         }
     }
 
+    /** Flat ring around any point that flies outwards. */
+    private static void ringAt(Minecraft mc, ParticleOptions p, double cx, double cy, double cz, int n, double radius, double speed) {
+        n = Math.max(8, Math.round((float) (n * Cfg.intensity)));
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            mc.level.addParticle(p, cx + Math.cos(a) * radius, cy, cz + Math.sin(a) * radius, Math.cos(a) * speed, 0.02, Math.sin(a) * speed);
+        }
+    }
+
+    /** Tall beam of light straight above the player. */
+    private static void beam(Minecraft mc, ParticleOptions p, int height) {
+        LocalPlayer pl = mc.player;
+        for (double h = 0; h < height; h += 0.5) {
+            mc.level.addParticle(p, pl.getX() + (RNG.nextDouble() - 0.5) * 0.4, pl.getY() + h, pl.getZ() + (RNG.nextDouble() - 0.5) * 0.4, 0, 0.12, 0);
+        }
+    }
+
+    /** A zig-zag lightning bolt from the sky down to the ground at (x, z). */
+    private static void bolt(Minecraft mc, double x, double y, double z) {
+        double cx = x, cz = z;
+        int steps = 34;
+        for (int i = 0; i <= steps; i++) {
+            double yy = y + 24 - i * (24.0 / steps);
+            cx += (RNG.nextDouble() - 0.5) * 1.0;
+            cz += (RNG.nextDouble() - 0.5) * 1.0;
+            mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK, cx, yy, cz, 0, 0, 0);
+            if (i % 3 == 0) mc.level.addParticle(ParticleTypes.END_ROD, cx, yy, cz, 0, 0, 0);
+        }
+        mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, cx, y + 0.5, cz, 0, 0, 0);
+    }
+
     /** Particles falling from above (confetti / coin rain). */
     private static void rain(Minecraft mc, ParticleOptions p, int n, double radius, double height) {
         LocalPlayer pl = mc.player;
@@ -455,6 +486,9 @@ public class PayFx implements ClientModInitializer {
                 burst(mc, ParticleTypes.END_ROD, 6, 2.5, 0.0, 0.6);
                 burst(mc, ParticleTypes.FIREWORK, 4, 2.5, 0.2, 0.6);
                 if (age % 2 == 0) burst(mc, ParticleTypes.TOTEM_OF_UNDYING, 6, 3.0, 0.2, 0.7);
+                // signature: a beam of light into the sky and ice-blue rings flying out
+                if (age % 2 == 0) beam(mc, ParticleTypes.END_ROD, 26);
+                if (age % 12 == 0) ringAt(mc, ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 48, 1.0, 0.18);
                 break;
             default:
                 // VERRUECKT: Gewitter, Explosionen, Konfetti, Kamera wackelt, Regenbogen-Titel
@@ -465,6 +499,16 @@ public class PayFx implements ClientModInitializer {
                 burst(mc, ParticleTypes.FIREWORK, 8, 4.0, 0.0, 0.9);
                 burst(mc, ParticleTypes.END_ROD, 6, 4.0, 1.0, 0.5);
                 if (age % 12 == 0) burst(mc, ParticleTypes.EXPLOSION_EMITTER, 1, 5.0, 0.5, 0.0);
+                // signature: lightning bolts striking around you, fireworks bursting high in the sky, a beam of light
+                if (age % 8 == 3) {
+                    double a = RNG.nextDouble() * Math.PI * 2, r = 4 + RNG.nextDouble() * 8;
+                    bolt(mc, p.getX() + Math.cos(a) * r, p.getY(), p.getZ() + Math.sin(a) * r);
+                }
+                if (age % 6 == 0) {
+                    double a = RNG.nextDouble() * Math.PI * 2, r = 3 + RNG.nextDouble() * 7;
+                    ringAt(mc, ParticleTypes.FIREWORK, p.getX() + Math.cos(a) * r, p.getY() + 6 + RNG.nextDouble() * 8, p.getZ() + Math.sin(a) * r, 28, 0.3, 0.2);
+                }
+                if (age % 2 == 0) beam(mc, ParticleTypes.END_ROD, 18);
                 if (age < 300 && Cfg.shake) {
                     float k = age < 60 ? 1.0F : 0.5F;
                     p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 3.0F * k);
@@ -525,8 +569,18 @@ public class PayFx implements ClientModInitializer {
                 rgb = 0xFF9A3C;
                 break;
             case HUGE:
-                alpha = (int) (Math.max(0, 1.0F - age / 50.0F) * 130 + (age % 20 < 3 ? 40 : 0) * fade);
-                rgb = 0x4DEEEA;
+                // signature: the screen goes dark for a moment, then a white flash, then ice-blue pulses
+                if (age < 14) g.fill(0, 0, W, H, ((int) ((14 - age) / 14.0F * 170) << 24));
+                if (age < 14) {
+                    alpha = 0;
+                    rgb = 0x4DEEEA;
+                } else if (age < 24) {
+                    alpha = (int) ((24 - age) / 10.0F * 220);
+                    rgb = 0xFFFFFF;
+                } else {
+                    alpha = (int) (Math.max(0, 1.0F - age / 50.0F) * 130 + (age % 20 < 3 ? 40 : 0) * fade);
+                    rgb = 0x4DEEEA;
+                }
                 break;
             default:
                 alpha = 90 + (int) (Math.abs(Math.sin(age * 0.4)) * 80);
