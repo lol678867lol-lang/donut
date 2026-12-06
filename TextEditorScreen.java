@@ -103,7 +103,7 @@ public class TextEditorScreen extends Screen {
         String shown = help;
         while (Ui.w(font, shown) > width - 10 && shown.length() > 10) shown = shown.substring(0, shown.length() - 1);
         Ui.text(g, font, shown, 6, height - 76, grabbed ? 0xFFFFD166 : 0xFF9A9AB0);
-        Ui.text(g, font, sel == null ? "Select a text to edit what it says:" : "What the text says:   (effect: " + TextHud.EFFECTS[sel.effect] + ")", box.getX(), height - 68, 0xFFB8B8C8);
+        Ui.text(g, font, sel == null ? "Type your text here, then click \"+ Add text\"  (or click a text to edit it):" : "What the text says:   (effect: " + TextHud.EFFECTS[sel.effect] + ")", box.getX(), height - 68, 0xFFB8B8C8);
         box.render(g, mx, my, delta);
 
         btnY = height - 34;
@@ -139,13 +139,15 @@ public class TextEditorScreen extends Screen {
             if (mx >= x0 && i >= 0 && i < 5 && within < bw) {
                 switch (i) {
                     case 0 -> {
-                        TextHud.T t = new TextHud.T("New text", 0.4, 0.12 + 0.04 * (TextHud.LIST.size() % 8), TextHud.PALETTE[1]);
+                        // text typed into the box before pressing the button becomes the new text
+                        String typed = sel == null ? box.getValue().trim() : "";
+                        TextHud.T t = new TextHud.T(typed.isEmpty() ? "New text" : typed, 0.4, 0.12 + 0.04 * (TextHud.LIST.size() % 8), TextHud.PALETTE[1]);
                         TextHud.LIST.add(t);
                         select(t);
                         // ready to type: the box is focused and the placeholder text is fully selected
                         setFocused(box);
                         box.setFocused(true);
-                        box.setHighlightPos(0);
+                        if (typed.isEmpty()) box.setHighlightPos(0);
                         TextHud.save();
                     }
                     case 1 -> {

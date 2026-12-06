@@ -165,7 +165,7 @@ final class TwChat {
 
     /** Subs, resubs, gift subs and raids (USERNOTICE lines). */
     private static void notice(String line) {
-        if (!TwCfg.eventAlerts || !line.startsWith("@")) return;
+        if (!(TwCfg.eventAlerts || TwCfg.raidFx || TwBot.enabled) || !line.startsWith("@")) return;
         int sp = line.indexOf(' ');
         if (sp < 0) return;
         String tags = line.substring(1, sp);

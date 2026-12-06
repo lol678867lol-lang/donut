@@ -87,6 +87,9 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("List of latest followers", () -> TwCfg.showFollowerList, v -> TwCfg.showFollowerList = v));
         rows.add(toggle("Alert + sound on new follower", () -> TwCfg.followAlert, v -> TwCfg.followAlert = v));
         rows.add(toggle("Alerts for subs, gifts, raids, bits", () -> TwCfg.eventAlerts, v -> TwCfg.eventAlerts = v));
+        rows.add(toggle("Raid effect (flames, bars, thunder)", () -> TwCfg.raidFx, v -> TwCfg.raidFx = v));
+        rows.add(action("Test: new follower effect", "play", () -> TwFx.follow("TestFollower")));
+        rows.add(action("Test: raid effect", "play", () -> TwFx.raid("TestStreamer", 250)));
         rows.add(header("Chat filter"));
         rows.add(toggle("Show badges ([MOD] [VIP] [SUB])", () -> TwCfg.showBadges, v -> TwCfg.showBadges = v));
         rows.add(toggle("Sound when your name / keyword is written", () -> TwCfg.hlSound, v -> TwCfg.hlSound = v));

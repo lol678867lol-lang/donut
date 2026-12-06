@@ -342,6 +342,21 @@ public class PayFx implements ClientModInitializer {
         }
     }
 
+    /** A meteor: a trail of fire falling diagonally from the sky and exploding on the ground near you. */
+    private static void meteor(Minecraft mc, double x, double y, double z) {
+        double ang = RNG.nextDouble() * Math.PI * 2, r = 5 + RNG.nextDouble() * 9;
+        double tx = x + Math.cos(ang) * r, tz = z + Math.sin(ang) * r;
+        double sx = tx + 9, sz = tz + 5;
+        int steps = 26;
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps;
+            double px = sx + (tx - sx) * t, pz = sz + (tz - sz) * t, py = y + 28 - 28 * t;
+            mc.level.addParticle(ParticleTypes.FLAME, px, py, pz, 0, -0.08, 0);
+            if (i % 3 == 0) mc.level.addParticle(ParticleTypes.LARGE_SMOKE, px, py, pz, 0, 0.0, 0);
+        }
+        mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, tx, y + 0.5, tz, 0, 0, 0);
+    }
+
     /** Flat ring around any point that flies outwards. */
     private static void ringAt(Minecraft mc, ParticleOptions p, double cx, double cy, double cz, int n, double radius, double speed) {
         n = Math.max(8, Math.round((float) (n * Cfg.intensity)));
@@ -491,6 +506,20 @@ public class PayFx implements ClientModInitializer {
                 if (age == 10) sound(mc, SoundEvents.FIREWORK_ROCKET_BLAST, 1.2F);
                 burst(mc, ParticleTypes.FIREWORK, 4, 2.0, 0.2, 0.5);
                 if (age % 3 == 0) burst(mc, ParticleTypes.TOTEM_OF_UNDYING, 5, 2.0, 0.2, 0.5);
+                // signature: a golden triple helix climbs around you, flame rings on the ground, fireworks in the sky
+                if (age < 100) {
+                    for (int s = 0; s < 3; s++) {
+                        double a = age * 0.35 + s * 2.094;
+                        double hh = (age % 40) * 0.1;
+                        mc.level.addParticle(ParticleTypes.TOTEM_OF_UNDYING, p.getX() + Math.cos(a) * 1.6, p.getY() + hh, p.getZ() + Math.sin(a) * 1.6, 0, 0.03, 0);
+                        mc.level.addParticle(ParticleTypes.FLAME, p.getX() + Math.cos(a) * 1.6, p.getY() + hh + 0.3, p.getZ() + Math.sin(a) * 1.6, 0, 0.02, 0);
+                    }
+                }
+                if (age % 16 == 2 && age < 100) ringAt(mc, ParticleTypes.FLAME, p.getX(), p.getY() + 0.15, p.getZ(), 40, 1.0, 0.2);
+                if (age == 4 || age == 22 || age == 40) {
+                    ringAt(mc, ParticleTypes.FIREWORK, p.getX() + (RNG.nextDouble() - 0.5) * 6, p.getY() + 8, p.getZ() + (RNG.nextDouble() - 0.5) * 6, 36, 0.2, 0.22);
+                }
+                if (age == 22) sound(mc, SoundEvents.PLAYER_LEVELUP, 1.5F);
                 break;
             case HUGE:
                 if (age == 1) {
@@ -524,6 +553,32 @@ public class PayFx implements ClientModInitializer {
                     ringAt(mc, ParticleTypes.FIREWORK, p.getX() + Math.cos(a) * r, p.getY() + 6 + RNG.nextDouble() * 8, p.getZ() + Math.sin(a) * r, 28, 0.3, 0.2);
                 }
                 if (age % 2 == 0) beam(mc, ParticleTypes.END_ROD, 18);
+                // signature 2: a multi-coloured tornado, shockwaves, meteors from the sky, a huge finale
+                {
+                    ParticleOptions[] mix = {ParticleTypes.FLAME, ParticleTypes.SOUL_FIRE_FLAME, ParticleTypes.END_ROD,
+                            ParticleTypes.ELECTRIC_SPARK, ParticleTypes.TOTEM_OF_UNDYING};
+                    if (age < 330) {
+                        for (int i = 0; i < 5; i++) {
+                            double a = age * 0.5 + i * 1.2566;
+                            double hh = (age * 0.15 + i * 2.4) % 12;
+                            double rr = 0.5 + hh * 0.35;
+                            mc.level.addParticle(mix[i], p.getX() + Math.cos(a) * rr, p.getY() + hh, p.getZ() + Math.sin(a) * rr, 0, 0.05, 0);
+                        }
+                    }
+                    if (age % 20 == 0 && age < 330) {
+                        ringAt(mc, (age / 20) % 2 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 64, 1.0, 0.3);
+                    }
+                    if (age % 5 == 1 && age > 30 && age < 300) meteor(mc, p.getX(), p.getY(), p.getZ());
+                    if (age == 330) {
+                        sound(mc, SoundEvents.TOTEM_USE, 1.0F);
+                        sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.3F);
+                        burst(mc, ParticleTypes.EXPLOSION_EMITTER, 6, 7.0, 0.5, 0.0);
+                    }
+                    if (age >= 330 && age <= 380 && age % 4 == 0) {
+                        ringAt(mc, ParticleTypes.FIREWORK, p.getX() + (RNG.nextDouble() - 0.5) * 10, p.getY() + 9 + RNG.nextDouble() * 6,
+                                p.getZ() + (RNG.nextDouble() - 0.5) * 10, 40, 0.3, 0.3);
+                    }
+                }
                 if (age < 300 && Cfg.shake) {
                     float k = age < 60 ? 1.0F : 0.5F;
                     p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 3.0F * k);
@@ -560,6 +615,21 @@ public class PayFx implements ClientModInitializer {
         int sx = x + (age * 6) % (w + 60) - 30;
         int s1 = Math.max(x, sx), s2 = Math.min(x + w, sx + 16);
         if (s2 > s1) g.fill(s1, y, s2, y + 18, 0x40FFFFFF);
+    }
+
+    /** Falling squares (gold coins or rainbow confetti). The positions come from a fixed pattern so nothing flickers. */
+    private static void sparkles(GuiGraphics g, int W, int H, int count, boolean rainbow, float fade) {
+        int a = Math.max(0, Math.min(255, (int) (230 * fade)));
+        if (a == 0) return;
+        for (int i = 0; i < count; i++) {
+            long h = (i + 1) * 2654435761L;
+            int x = (int) Math.floorMod(h >>> 3, (long) Math.max(1, W));
+            int speed = 1 + (int) ((h >>> 11) & 3);
+            int y = (int) Math.floorMod((long) (age * speed * 1.6) + (h >>> 17), (long) Math.max(1, H));
+            int size = 2 + (int) ((h >>> 23) & 3);
+            int col = rainbow ? hsv(((i * 37 + age * 3) % 360) / 360.0F) : (i % 3 == 0 ? 0xFFFFFF : 0xFFD166);
+            g.fill(x, y, x + size, y + size, (a << 24) | col);
+        }
     }
 
     private static void hud(GuiGraphics g, Minecraft mc) {
@@ -611,6 +681,27 @@ public class PayFx implements ClientModInitializer {
             g.fill(0, H - t, W, H, fc);
             g.fill(0, t, t, H - t, fc);
             g.fill(W - t, t, W, H - t, fc);
+        }
+        if (tier == Tier.LARGE) {
+            // a golden light sweeps across the screen, coins and sparkles fall
+            int sx = (age * 16) % (W + 240) - 120;
+            for (int k = 0; k < 9; k++) {
+                int a = (int) (60 * (1.0F - Math.abs(k - 4) / 5.0F) * Math.min(1.0F, fade * 2));
+                if (a > 0) g.fill(sx + k * 12, 0, sx + k * 12 + 12, H, (a << 24) | 0xFFD166);
+            }
+            sparkles(g, W, H, 40, false, fade);
+        } else if (tier == Tier.CRAZY) {
+            // disco: strobe at the start, a rainbow wash from top and bottom, falling confetti
+            if (age < 120 && age % 10 < 2) g.fill(0, 0, W, H, 0x40FFFFFF);
+            int top = (int) (70 * Math.min(1.0F, fade * 3));
+            if (top > 0) {
+                g.fillGradient(0, 0, W, H / 3, (top << 24) | hsv((age % 60) / 60.0F), 0x00000000);
+                g.fillGradient(0, H - H / 3, W, H, 0x00000000, (top << 24) | hsv(((age + 30) % 60) / 60.0F));
+            }
+            // rainbow scan bar
+            int bx = (age * 9) % (W + 60) - 30;
+            g.fill(bx, 0, bx + 6, H, ((int) (60 * Math.min(1.0F, fade * 3)) << 24) | hsv((age % 50) / 50.0F));
+            sparkles(g, W, H, 90, true, Math.min(1.0F, fade * 2));
         }
         if (alpha <= 0) return;
         g.fill(0, 0, W, H, (Math.min(255, alpha) << 24) | rgb);

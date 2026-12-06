@@ -160,6 +160,7 @@ final class TwHelp {
                 cmd(s, "/twitch tutorial [step]   step by step setup");
                 cmd(s, "/twitch help [section]    this help");
                 cmd(s, "/twitch bot                chat bot (see /twitch help bot)");
+                cmd(s, "/twitch test follow|raid   play the follower / raid effect");
                 cmd(s, "/twitchhud                 open the Twitch menu (also key J)");
                 cmd(s, "/twitchhud layout          move stats and chat");
                 cmd(s, "/twitchhud status          is chat / API connected?");
@@ -233,6 +234,15 @@ final class TwHelp {
                         .executes(ctx -> tutorial(ctx.getSource(), 1)))
                 .then(help)
                 .then(TwBot.node())
+                .then(ClientCommandManager.literal("test")
+                        .then(ClientCommandManager.literal("follow").executes(ctx -> {
+                            TwFx.follow("TestFollower");
+                            return 1;
+                        }))
+                        .then(ClientCommandManager.literal("raid").executes(ctx -> {
+                            TwFx.raid("TestStreamer", 250);
+                            return 1;
+                        })))
                 .executes(ctx -> help(ctx.getSource(), "")));
     }
 }

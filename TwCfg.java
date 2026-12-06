@@ -30,6 +30,7 @@ final class TwCfg {
     static boolean hlSound = true;
     static String keywords = "";
     static boolean eventAlerts = true;
+    static boolean raidFx = true;
     static boolean hideCommands = false;
     static boolean hideBots = true;
     static double chatFade = 0;
@@ -70,6 +71,7 @@ final class TwCfg {
             hlSound = Boolean.parseBoolean(p.getProperty("hlSound", "true"));
             keywords = p.getProperty("keywords", "");
             eventAlerts = Boolean.parseBoolean(p.getProperty("eventAlerts", "true"));
+            raidFx = Boolean.parseBoolean(p.getProperty("raidFx", "true"));
             hideCommands = Boolean.parseBoolean(p.getProperty("hideCommands", "false"));
             hideBots = Boolean.parseBoolean(p.getProperty("hideBots", "true"));
             chatFade = Double.parseDouble(p.getProperty("chatFade", "0"));
@@ -105,6 +107,7 @@ final class TwCfg {
             p.setProperty("hlSound", Boolean.toString(hlSound));
             p.setProperty("keywords", keywords);
             p.setProperty("eventAlerts", Boolean.toString(eventAlerts));
+            p.setProperty("raidFx", Boolean.toString(raidFx));
             p.setProperty("hideCommands", Boolean.toString(hideCommands));
             p.setProperty("hideBots", Boolean.toString(hideBots));
             p.setProperty("chatFade", Double.toString(chatFade));

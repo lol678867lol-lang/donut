@@ -203,6 +203,7 @@ public final class TwitchHud {
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
         if (TwCfg.showStats) drawStats(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
         if (TwCfg.showChat) drawChat(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
+        TwFx.hud(g, mc);
     }
 
     static void reconnect() {
@@ -222,15 +223,27 @@ public final class TwitchHud {
                 if (mc.screen == null && mc.player != null) mc.setScreen(new TwMenuScreen());
             }
             TwBot.tick();
+            TwFx.tick(mc);
             String nf;
             while ((nf = TwApi.NEW_FOLLOWS.poll()) != null) {
                 TwBot.onFollow(nf);
-                if (TwCfg.followAlert) followAlert(mc, nf);
+                if (TwCfg.followAlert) TwFx.follow(nf);
             }
             String[] ev;
             while ((ev = TwChat.EVENTS.poll()) != null) {
                 TwBot.onEvent(ev[0], ev[1]);
-                if (TwCfg.eventAlerts) alert(mc, ev[0], ev[1], 1.0F);
+                if (ev[0].equals("RAID!") && TwCfg.raidFx) {
+                    long vc = 0;
+                    try {
+                        String t = ev[1];
+                        int o = t.indexOf('('), c = t.indexOf(" viewers");
+                        if (o >= 0 && c > o) vc = Long.parseLong(t.substring(o + 1, c).trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                    TwFx.raid(ev[1].split(" ", 2)[0], vc);
+                } else if (TwCfg.eventAlerts) {
+                    alert(mc, ev[0], ev[1], 1.0F);
+                }
             }
         }));
 
