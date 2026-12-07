@@ -99,6 +99,18 @@ public class PayFxScreen extends Screen {
         rows.add(action(">> MOVE SCREEN ELEMENTS <<", "open", () -> Minecraft.getInstance().setScreen(new HudLayoutScreen())));
         rows.add(action(">> TWITCH (viewers, chat) <<", "open", () -> Minecraft.getInstance().setScreen(new TwMenuScreen())));
         rows.add(action(">> TEXT EDITOR (own texts) <<", "open", () -> Minecraft.getInstance().setScreen(new TextEditorScreen())));
+        rows.add(action(">> SETUP ASSISTANT <<", "open", () -> Minecraft.getInstance().setScreen(new SetupScreen())));
+        rows.add(toggle("Count EVERYTHING (AH, /shop, selling)", () -> Cfg.countAll, v -> Cfg.countAll = v));
+        rows.add(header("Profiles  (all PayFX settings)"));
+        rows.add(action("Save current settings as 'streaming'", "save", () -> Extras.saveProfile("streaming")));
+        rows.add(action("Save current settings as 'normal'", "save", () -> Extras.saveProfile("normal")));
+        for (String pn : Extras.profileNames()) {
+            rows.add(action("Load profile: " + pn, "load", () -> {
+                Extras.loadProfile(pn);
+                Minecraft.getInstance().setScreen(new PayFxScreen());
+            }));
+        }
+        rows.add(header("Display"));
         rows.add(toggle("Summary in chat when joining", () -> Cfg.joinSummary, v -> Cfg.joinSummary = v));
         rows.add(toggle("Modern font on screen: HUD + texts (OFF = Minecraft)", () -> Cfg.hudFont, v -> Cfg.hudFont = v));
         rows.add(toggle("Modern font in menus  (OFF = Minecraft font)", () -> Cfg.modernFont, v -> Cfg.modernFont = v));

@@ -37,10 +37,30 @@ final class Guard {
     }
 
     /** Called for every sent command (without "/"). false = command is blocked. */
+    private static String lastCmd = "";
+    private static long lastCmdAt;
+
     static boolean allowCommand(String cmd) {
         boolean ok = check(cmd);
-        if (ok) record(cmd);
+        if (ok) {
+            record(cmd);
+            lastCmd = cmd.trim().toLowerCase(java.util.Locale.ROOT);
+            lastCmdAt = System.currentTimeMillis();
+        }
         return ok;
+    }
+
+    /** Where did the money go / come from? Guessed from the last command you typed. */
+    static String sourceTag() {
+        if (System.currentTimeMillis() - lastCmdAt > 20_000 || lastCmd.isEmpty()) return "[Other]";
+        String c = lastCmd.split("\\s+")[0];
+        switch (c) {
+            case "ah": case "auction": case "auctionhouse": return "[AH]";
+            case "shop": case "buy": case "market": return "[Shop]";
+            case "sell": case "sellall": case "sellhand": return "[Sell]";
+            case "order": case "orders": return "[Order]";
+            default: return "[Other]";
+        }
     }
 
     /** A /pay that goes out counts as an expense. */

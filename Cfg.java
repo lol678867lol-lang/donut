@@ -34,6 +34,10 @@ final class Cfg {
     static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
     static boolean recordAlert = true;
     static double goal = 0;              // daily profit goal (0 = off)
+    static boolean countAll = false;      // count AH, /shop, selling ... as well
+    static String allExpenseRegex = "";   // empty = built-in
+    static String allIncomeRegex = "";
+    static boolean setupDone = false;     // setup assistant was shown
     static boolean joinSummary = true;    // chat summary when you join a world
     static boolean hudFont = false;       // modern font on the game screen (HUD, own texts)
     static boolean modernFont = true;     // smooth font in menus
@@ -54,7 +58,7 @@ final class Cfg {
     static double ahLimit = 5_000_000;
     static String regex = DEFAULT_REGEX;
 
-    private static Path file() {
+    static Path file() {
         return FabricLoader.getInstance().getConfigDir().resolve("payfx.properties");
     }
 
@@ -98,6 +102,10 @@ final class Cfg {
             modernFont = Boolean.parseBoolean(p.getProperty("modernFont", "true"));
             hudFont = Boolean.parseBoolean(p.getProperty("hudFont", "false"));
             joinSummary = Boolean.parseBoolean(p.getProperty("joinSummary", "true"));
+            countAll = Boolean.parseBoolean(p.getProperty("countAll", "false"));
+            allExpenseRegex = p.getProperty("allExpenseRegex", "");
+            allIncomeRegex = p.getProperty("allIncomeRegex", "");
+            setupDone = Boolean.parseBoolean(p.getProperty("setupDone", "false"));
             intensity = Double.parseDouble(p.getProperty("intensity", "1"));
             payListSide = p.getProperty("payListSide", "left");
             auctionSnipe = Double.parseDouble(p.getProperty("auctionSnipe", "0"));
@@ -147,6 +155,10 @@ final class Cfg {
             p.setProperty("modernFont", Boolean.toString(modernFont));
             p.setProperty("hudFont", Boolean.toString(hudFont));
             p.setProperty("joinSummary", Boolean.toString(joinSummary));
+            p.setProperty("countAll", Boolean.toString(countAll));
+            p.setProperty("allExpenseRegex", allExpenseRegex);
+            p.setProperty("allIncomeRegex", allIncomeRegex);
+            p.setProperty("setupDone", Boolean.toString(setupDone));
             p.setProperty("intensity", Double.toString(intensity));
             p.setProperty("payListSide", payListSide);
             p.setProperty("auctionSnipe", Double.toString(auctionSnipe));

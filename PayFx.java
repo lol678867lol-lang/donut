@@ -190,7 +190,10 @@ public class PayFx implements ClientModInitializer {
             }
         }
         Matcher m = pattern.matcher(text);
-        if (!m.find()) return;
+        if (!m.find()) {
+            if (Cfg.countAll) Extras.countAll(mc, text, debug);
+            return;
+        }
         String who, num, suf;
         try {
             who = m.group("name");
@@ -342,6 +345,45 @@ public class PayFx implements ClientModInitializer {
         }
     }
 
+    // centre of the black hole / solar system in the world
+    private static double fxX, fxY, fxZ;
+    private static final double[] PLANET_R = {2.8, 3.9, 5.2, 6.7, 8.6, 10.8};
+    private static final ParticleOptions[] PLANET_P = {ParticleTypes.CRIT, ParticleTypes.WITCH, ParticleTypes.HAPPY_VILLAGER,
+            ParticleTypes.FLAME, ParticleTypes.TOTEM_OF_UNDYING, ParticleTypes.SOUL_FIRE_FLAME};
+
+    private static void setCenter(LocalPlayer p, double dist, double up) {
+        double rad = Math.toRadians(p.getYRot());
+        fxX = p.getX() - Math.sin(rad) * dist;
+        fxY = p.getY() + up;
+        fxZ = p.getZ() + Math.cos(rad) * dist;
+    }
+
+    private static double[] unit() {
+        double x = RNG.nextGaussian(), y = RNG.nextGaussian(), z = RNG.nextGaussian();
+        double l = Math.sqrt(x * x + y * y + z * z);
+        if (l < 1e-6) return new double[]{0, 1, 0};
+        return new double[]{x / l, y / l, z / l};
+    }
+
+    /** Particles flying out of a point in every direction. */
+    private static void sphere(Minecraft mc, ParticleOptions o, double cx, double cy, double cz, int cnt, double speed) {
+        cnt = n(cnt);
+        for (int i = 0; i < cnt; i++) {
+            double[] v = unit();
+            double sp = speed * (0.5 + RNG.nextDouble() * 0.5);
+            mc.level.addParticle(o, cx, cy, cz, v[0] * sp, v[1] * sp, v[2] * sp);
+        }
+    }
+
+    private static double[] planetPos(int i, int t) {
+        double a = t * (0.9 / PLANET_R[i]) + i * 1.05;
+        return new double[]{fxX + Math.cos(a) * PLANET_R[i], fxY, fxZ + Math.sin(a) * PLANET_R[i]};
+    }
+
+    private static int n(int base) {
+        return Math.max(1, Math.round((float) (base * Cfg.intensity)));
+    }
+
     /** A meteor: a trail of fire falling diagonally from the sky and exploding on the ground near you. */
     private static void meteor(Minecraft mc, double x, double y, double z) {
         double ang = RNG.nextDouble() * Math.PI * 2, r = 5 + RNG.nextDouble() * 9;
@@ -448,6 +490,7 @@ public class PayFx implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         if (welcomePending && mc.player != null && mc.level != null) welcome(mc);
         Auction.tick(mc);
+        Extras.tick(mc);
         if (++goalTicks >= 20) {
             goalTicks = 0;
             History.checkGoal(mc);
@@ -502,24 +545,57 @@ public class PayFx implements ClientModInitializer {
                 if (age % 2 == 0) burst(mc, ParticleTypes.TOTEM_OF_UNDYING, 6, 1.5, 0.2, 0.4);
                 break;
             case LARGE:
-                if (age == 1) sound(mc, SoundEvents.FIREWORK_ROCKET_BLAST, 1.0F);
-                if (age == 10) sound(mc, SoundEvents.FIREWORK_ROCKET_BLAST, 1.2F);
-                burst(mc, ParticleTypes.FIREWORK, 4, 2.0, 0.2, 0.5);
-                if (age % 3 == 0) burst(mc, ParticleTypes.TOTEM_OF_UNDYING, 5, 2.0, 0.2, 0.5);
-                // signature: a golden triple helix climbs around you, flame rings on the ground, fireworks in the sky
-                if (age < 100) {
-                    for (int s = 0; s < 3; s++) {
-                        double a = age * 0.35 + s * 2.094;
-                        double hh = (age % 40) * 0.1;
-                        mc.level.addParticle(ParticleTypes.TOTEM_OF_UNDYING, p.getX() + Math.cos(a) * 1.6, p.getY() + hh, p.getZ() + Math.sin(a) * 1.6, 0, 0.03, 0);
-                        mc.level.addParticle(ParticleTypes.FLAME, p.getX() + Math.cos(a) * 1.6, p.getY() + hh + 0.3, p.getZ() + Math.sin(a) * 1.6, 0, 0.02, 0);
+                // BLACK HOLE: a dark core opens in front of you and swallows everything, then collapses in a flash
+                if (age <= 1) setCenter(p, 8.0, 3.0);
+                if (age == 1) sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F);
+                if (age == 1) sound(mc, SoundEvents.TOTEM_USE, 0.5F);
+                if (age % 40 == 20) sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F);
+                if (age < 104) {
+                    double grow = Math.min(1.0, age / 20.0);
+                    // black core
+                    for (int i = 0; i < 6; i++) {
+                        mc.level.addParticle(ParticleTypes.SQUID_INK, fxX + (RNG.nextDouble() - 0.5) * 1.4 * grow, fxY + (RNG.nextDouble() - 0.5) * 1.4 * grow,
+                                fxZ + (RNG.nextDouble() - 0.5) * 1.4 * grow, 0, 0, 0);
                     }
+                    mc.level.addParticle(ParticleTypes.LARGE_SMOKE, fxX, fxY, fxZ, 0, 0, 0);
+                    // accretion disk (tilted): matter spirals in and glows hotter near the core
+                    int dots = Math.max(4, Math.round((float) (14 * Cfg.intensity)));
+                    for (int i = 0; i < dots; i++) {
+                        double r = 1.6 + RNG.nextDouble() * 4.6;
+                        double ang = RNG.nextDouble() * Math.PI * 2;
+                        double ox = Math.cos(ang) * r, oz = Math.sin(ang) * r;
+                        double oy = oz * 0.35;            // tilt
+                        double tx = -Math.sin(ang), tz = Math.cos(ang);   // direction of rotation
+                        double sp = 0.30 / Math.sqrt(r), in = 0.05;
+                        ParticleOptions pt = r < 2.6 ? ParticleTypes.END_ROD : (r < 4.0 ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME);
+                        mc.level.addParticle(pt, fxX + ox, fxY + oy * grow, fxZ + oz * grow, tx * sp - Math.cos(ang) * in, 0, tz * sp - Math.sin(ang) * in);
+                    }
+                    // polar jets
+                    for (int i = 0; i < 2; i++) {
+                        mc.level.addParticle(ParticleTypes.END_ROD, fxX, fxY, fxZ, (RNG.nextDouble() - 0.5) * 0.04, 0.45, (RNG.nextDouble() - 0.5) * 0.04);
+                        mc.level.addParticle(ParticleTypes.END_ROD, fxX, fxY, fxZ, (RNG.nextDouble() - 0.5) * 0.04, -0.45, (RNG.nextDouble() - 0.5) * 0.04);
+                    }
+                    // things in the room get pulled towards the hole
+                    for (int i = 0; i < n(4); i++) {
+                        double ang = RNG.nextDouble() * Math.PI * 2, rr = 7 + RNG.nextDouble() * 5, yy = (RNG.nextDouble() - 0.5) * 6;
+                        double sx = fxX + Math.cos(ang) * rr, sy = fxY + yy, sz = fxZ + Math.sin(ang) * rr;
+                        mc.level.addParticle(ParticleTypes.PORTAL, sx, sy, sz, (fxX - sx) * 0.9, (fxY - sy) * 0.9, (fxZ - sz) * 0.9);
+                    }
+                    if (age > 20 && Cfg.shake) {
+                        float k = Math.min(1.0F, (age - 20) / 60.0F) * 0.8F;
+                        p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 1.5F * k);
+                    }
+                } else if (age == 104) {
+                    // implosion -> everything bursts out of the point
+                    sound(mc, SoundEvents.TOTEM_USE, 1.2F);
+                    sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.0F);
+                    sphere(mc, ParticleTypes.END_ROD, fxX, fxY, fxZ, 160, 1.3);
+                    sphere(mc, ParticleTypes.FIREWORK, fxX, fxY, fxZ, 100, 0.9);
+                    mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, fxX, fxY, fxZ, 0, 0, 0);
+                    ringAt(mc, ParticleTypes.END_ROD, fxX, fxY, fxZ, 72, 0.5, 0.8);
+                } else if (age < 124 && age % 4 == 0) {
+                    ringAt(mc, ParticleTypes.SOUL_FIRE_FLAME, fxX, fxY, fxZ, 48, 0.6, 0.5);
                 }
-                if (age % 16 == 2 && age < 100) ringAt(mc, ParticleTypes.FLAME, p.getX(), p.getY() + 0.15, p.getZ(), 40, 1.0, 0.2);
-                if (age == 4 || age == 22 || age == 40) {
-                    ringAt(mc, ParticleTypes.FIREWORK, p.getX() + (RNG.nextDouble() - 0.5) * 6, p.getY() + 8, p.getZ() + (RNG.nextDouble() - 0.5) * 6, 36, 0.2, 0.22);
-                }
-                if (age == 22) sound(mc, SoundEvents.PLAYER_LEVELUP, 1.5F);
                 break;
             case HUGE:
                 if (age == 1) {
@@ -535,59 +611,84 @@ public class PayFx implements ClientModInitializer {
                 if (age % 12 == 0) ringAt(mc, ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 48, 1.0, 0.18);
                 break;
             default:
-                // VERRUECKT: Gewitter, Explosionen, Konfetti, Kamera wackelt, Regenbogen-Titel
-                if (age == 1) sound(mc, SoundEvents.TOTEM_USE, 0.8F);
-                if (age % 20 == 1) sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F + RNG.nextFloat() * 0.6F);
-                if (age % 15 == 5) sound(mc, SoundEvents.FIREWORK_ROCKET_BLAST, 0.6F + RNG.nextFloat() * 0.8F);
-                burst(mc, ParticleTypes.TOTEM_OF_UNDYING, 8, 4.0, 0.0, 0.9);
-                burst(mc, ParticleTypes.FIREWORK, 8, 4.0, 0.0, 0.9);
-                burst(mc, ParticleTypes.END_ROD, 6, 4.0, 1.0, 0.5);
-                if (age % 12 == 0) burst(mc, ParticleTypes.EXPLOSION_EMITTER, 1, 5.0, 0.5, 0.0);
-                // signature: lightning bolts striking around you, fireworks bursting high in the sky, a beam of light
-                if (age % 8 == 3) {
-                    double a = RNG.nextDouble() * Math.PI * 2, r = 4 + RNG.nextDouble() * 8;
-                    bolt(mc, p.getX() + Math.cos(a) * r, p.getY(), p.getZ() + Math.sin(a) * r);
-                }
-                if (age % 6 == 0) {
-                    double a = RNG.nextDouble() * Math.PI * 2, r = 3 + RNG.nextDouble() * 7;
-                    ringAt(mc, ParticleTypes.FIREWORK, p.getX() + Math.cos(a) * r, p.getY() + 6 + RNG.nextDouble() * 8, p.getZ() + Math.sin(a) * r, 28, 0.3, 0.2);
-                }
-                if (age % 2 == 0) beam(mc, ParticleTypes.END_ROD, 18);
-                // signature 2: a multi-coloured tornado, shockwaves, meteors from the sky, a huge finale
-                {
-                    ParticleOptions[] mix = {ParticleTypes.FLAME, ParticleTypes.SOUL_FIRE_FLAME, ParticleTypes.END_ROD,
-                            ParticleTypes.ELECTRIC_SPARK, ParticleTypes.TOTEM_OF_UNDYING};
-                    if (age < 330) {
-                        for (int i = 0; i < 5; i++) {
-                            double a = age * 0.5 + i * 1.2566;
-                            double hh = (age * 0.15 + i * 2.4) % 12;
-                            double rr = 0.5 + hh * 0.35;
-                            mc.level.addParticle(mix[i], p.getX() + Math.cos(a) * rr, p.getY() + hh, p.getZ() + Math.sin(a) * rr, 0, 0.05, 0);
+                // THE SOLAR SYSTEM: a sun and six planets orbit in front of you, the sun overloads and the whole system explodes
+                if (age <= 1) setCenter(p, 13.0, 7.0);
+                if (age == 1) sound(mc, SoundEvents.TOTEM_USE, 0.7F);
+                if (age < 240) {
+                    if (age % 30 == 10) sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F + age / 600.0F);
+                    double sunR = (0.5 + Math.min(1.8, age * 0.012)) * (age > 150 ? 1.0 + 0.15 * Math.sin(age * (0.2 + (age - 150) * 0.004)) : 1.0);
+                    for (int i = 0; i < n(14); i++) {
+                        double[] v = unit();
+                        ParticleOptions sp = i % 3 == 0 ? ParticleTypes.LAVA : (age > 200 && i % 3 == 1 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME);
+                        mc.level.addParticle(sp, fxX + v[0] * sunR, fxY + v[1] * sunR, fxZ + v[2] * sunR, v[0] * 0.02, v[1] * 0.02, v[2] * 0.02);
+                    }
+                    mc.level.addParticle(ParticleTypes.END_ROD, fxX, fxY, fxZ, 0, 0, 0);
+                    for (int i = 0; i < PLANET_R.length; i++) {
+                        double[] pp = planetPos(i, age);
+                        ParticleOptions pt = PLANET_P[i];
+                        for (int k = 0; k < 3; k++) {
+                            mc.level.addParticle(pt, pp[0] + (RNG.nextDouble() - 0.5) * 0.35, pp[1] + (RNG.nextDouble() - 0.5) * 0.35, pp[2] + (RNG.nextDouble() - 0.5) * 0.35, 0, 0, 0);
+                        }
+                        // the ringed planet
+                        if (i == 4 && age % 2 == 0) {
+                            for (int k = 0; k < 12; k++) {
+                                double a2 = k * Math.PI / 6 + age * 0.05;
+                                mc.level.addParticle(ParticleTypes.END_ROD, pp[0] + Math.cos(a2) * 1.3, pp[1], pp[2] + Math.sin(a2) * 1.3, 0, 0, 0);
+                            }
+                        }
+                        // faint orbit line
+                        if (age % 2 == 0) {
+                            double a2 = RNG.nextDouble() * Math.PI * 2;
+                            mc.level.addParticle(ParticleTypes.END_ROD, fxX + Math.cos(a2) * PLANET_R[i], fxY, fxZ + Math.sin(a2) * PLANET_R[i], 0, 0, 0);
                         }
                     }
-                    if (age % 20 == 0 && age < 330) {
-                        ringAt(mc, (age / 20) % 2 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 64, 1.0, 0.3);
+                    if (age > 190 && Cfg.shake) {
+                        float k = Math.min(1.0F, (age - 190) / 50.0F);
+                        p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 2.5F * k);
+                        p.setXRot(Math.max(-90.0F, Math.min(90.0F, p.getXRot() + (RNG.nextFloat() - 0.5F) * 1.5F * k)));
                     }
-                    if (age % 5 == 1 && age > 30 && age < 300) meteor(mc, p.getX(), p.getY(), p.getZ());
-                    if (age == 330) {
-                        sound(mc, SoundEvents.TOTEM_USE, 1.0F);
-                        sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.3F);
-                        burst(mc, ParticleTypes.EXPLOSION_EMITTER, 6, 7.0, 0.5, 0.0);
+                } else if (age == 240) {
+                    // SUPERNOVA
+                    sound(mc, SoundEvents.TOTEM_USE, 0.6F);
+                    sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F);
+                    sound(mc, SoundEvents.FIREWORK_ROCKET_BLAST, 0.5F);
+                    sphere(mc, ParticleTypes.FLAME, fxX, fxY, fxZ, 320, 1.3);
+                    sphere(mc, ParticleTypes.END_ROD, fxX, fxY, fxZ, 220, 1.7);
+                    sphere(mc, ParticleTypes.FIREWORK, fxX, fxY, fxZ, 160, 1.0);
+                    for (int i = 0; i < 8; i++) {
+                        double[] v = unit();
+                        mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, fxX + v[0] * 2.5, fxY + v[1] * 2.5, fxZ + v[2] * 2.5, 0, 0, 0);
                     }
-                    if (age >= 330 && age <= 380 && age % 4 == 0) {
-                        ringAt(mc, ParticleTypes.FIREWORK, p.getX() + (RNG.nextDouble() - 0.5) * 10, p.getY() + 9 + RNG.nextDouble() * 6,
-                                p.getZ() + (RNG.nextDouble() - 0.5) * 10, 40, 0.3, 0.3);
+                    for (int i = 0; i < PLANET_R.length; i++) {
+                        double[] pp = planetPos(i, age);
+                        sphere(mc, PLANET_P[i], pp[0], pp[1], pp[2], 60, 0.7);
+                        mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, pp[0], pp[1], pp[2], 0, 0, 0);
                     }
-                }
-                if (age < 300 && Cfg.shake) {
-                    float k = age < 60 ? 1.0F : 0.5F;
-                    p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 3.0F * k);
-                    p.setXRot(Math.max(-90.0F, Math.min(90.0F, p.getXRot() + (RNG.nextFloat() - 0.5F) * 2.0F * k)));
+                    ringAt(mc, ParticleTypes.FLAME, fxX, fxY, fxZ, 90, 0.8, 1.0);
+                    ringAt(mc, ParticleTypes.END_ROD, fxX, fxY + 0.5, fxZ, 90, 0.8, 1.4);
+                } else if (age < 340) {
+                    // shells of fire fly outwards, the debris rains down
+                    if (age % 3 == 0) sphere(mc, ParticleTypes.FLAME, fxX, fxY, fxZ, 40, 0.5 + (age - 240) * 0.004);
+                    if (age % 6 == 0) sphere(mc, ParticleTypes.FIREWORK, fxX, fxY, fxZ, 50, 0.9);
+                    if (age % 20 == 0) ringAt(mc, ParticleTypes.SOUL_FIRE_FLAME, fxX, fxY, fxZ, 70, 1.0, 0.9);
+                    if (age % 6 == 1) meteor(mc, p.getX(), p.getY(), p.getZ());
+                    if (age % 25 == 0) sound(mc, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6F + RNG.nextFloat() * 0.5F);
+                    if (Cfg.shake && age < 300) {
+                        float k = (300 - age) / 60.0F;
+                        p.setYRot(p.getYRot() + (RNG.nextFloat() - 0.5F) * 3.0F * k);
+                        p.setXRot(Math.max(-90.0F, Math.min(90.0F, p.getXRot() + (RNG.nextFloat() - 0.5F) * 2.0F * k)));
+                    }
+                } else if (age < 400) {
+                    // embers settle
+                    if (age % 3 == 0) rain(mc, ParticleTypes.FLAME, 6, 8.0, 8.0);
+                    if (age % 12 == 0) ringAt(mc, ParticleTypes.FIREWORK, p.getX() + (RNG.nextDouble() - 0.5) * 10, p.getY() + 10, p.getZ() + (RNG.nextDouble() - 0.5) * 10, 36, 0.3, 0.25);
                 }
                 if (age % 3 == 0) {
                     mc.gui.setTimes(0, 20, 10);
-                    mc.gui.setTitle(Component.literal("JACKPOT!!! " + fmt(amount) + " !!!").withStyle(Style.EMPTY.withColor(hsv((age % 30) / 30.0F))));
-                    mc.gui.setSubtitle(Component.literal(payer + " went absolutely crazy").withStyle(Style.EMPTY.withColor(hsv(((age + 15) % 30) / 30.0F))));
+                    String ti = age < 240 ? "JACKPOT!!! " + fmt(amount) : "SUPERNOVA!!!";
+                    String su = age < 240 ? payer + " paid you" : "everything explodes";
+                    mc.gui.setTitle(Component.literal(ti).withStyle(Style.EMPTY.withColor(age < 240 ? 0xFFD166 : hsv((age % 30) / 30.0F))));
+                    mc.gui.setSubtitle(Component.literal(su).withStyle(Style.EMPTY.withColor(age < 240 ? 0xFFFFFF : hsv(((age + 15) % 30) / 30.0F))));
                 }
                 break;
         }
@@ -615,6 +716,128 @@ public class PayFx implements ClientModInitializer {
         int sx = x + (age * 6) % (w + 60) - 30;
         int s1 = Math.max(x, sx), s2 = Math.min(x + w, sx + 16);
         if (s2 > s1) g.fill(s1, y, s2, y + 18, 0x40FFFFFF);
+    }
+
+    private static void disc(GuiGraphics g, int cx, int cy, int r, int argb) {
+        for (int dy = -r; dy <= r; dy++) {
+            int hw = (int) Math.sqrt((double) r * r - (double) dy * dy);
+            g.fill(cx - hw, cy + dy, cx + hw + 1, cy + dy + 1, argb);
+        }
+    }
+
+    /** Dotted circle (ry = vertical squash, dash > 0 makes it a rotating dashed ring). */
+    private static void circle(GuiGraphics g, int cx, int cy, double r, double ry, int steps, int size, int argb, int dash) {
+        for (int k = 0; k < steps; k++) {
+            if (dash > 0 && ((k + age / 2) % dash) >= dash / 2) continue;
+            double a = Math.PI * 2 * k / steps;
+            int x = (int) (cx + Math.cos(a) * r), y = (int) (cy + Math.sin(a) * r * ry);
+            g.fill(x, y, x + size, y + size, argb);
+        }
+    }
+
+    private static int withAlpha(int rgb, int a) {
+        return (Math.max(0, Math.min(255, a)) << 24) | (rgb & 0xFFFFFF);
+    }
+
+    /** Black hole on the screen: dark vignette, matter spiralling in, glowing ring, black core. */
+    private static void blackHoleHud(GuiGraphics g, int W, int H) {
+        if (age >= 125) return;
+        float grow = Math.min(1.0F, age / 25.0F);
+        float shrink = age < 96 ? 1.0F : Math.max(0.0F, 1.0F - (age - 96) / 8.0F);
+        float out = age < 104 ? 1.0F : Math.max(0.0F, 1.0F - (age - 104) / 16.0F);
+        int cx = W / 2, cy = H / 2 - 8;
+        // vignette: the edges of the screen go dark
+        int va = (int) (210 * grow * out);
+        if (va > 0) {
+            g.fillGradient(0, 0, W, H / 3, va << 24, 0);
+            g.fillGradient(0, H - H / 3, W, H, 0, va << 24);
+            for (int k = 0; k < 14; k++) {
+                int a = va * (14 - k) / 16;
+                g.fill(k * 10, H / 3, k * 10 + 10, H - H / 3, a << 24);
+                g.fill(W - k * 10 - 10, H / 3, W - k * 10, H - H / 3, a << 24);
+            }
+        }
+        // matter spirals into the hole
+        if (age < 104) {
+            int reach = (int) (Math.min(W, H) * 0.46);
+            for (int i = 0; i < 70; i++) {
+                float t = ((age * 0.016F) + i / 70.0F) % 1.0F;
+                double r = 20 + (1.0F - t) * reach;
+                double a = i * 2.4 + t * 9.0 + age * 0.05;
+                int x = (int) (cx + Math.cos(a) * r), y = (int) (cy + Math.sin(a) * r * 0.7);
+                int col = t > 0.8F ? 0xFFFFFF : (t > 0.5F ? 0xFFB347 : 0x8A5CFF);
+                int sz = t > 0.7F ? 3 : 2;
+                g.fill(x, y, x + sz, y + sz, withAlpha(col, (int) (200 * grow * (0.3F + t))));
+            }
+        }
+        int core = (int) (22 * grow * shrink * (1.0F + 0.04F * Math.sin(age * 0.4)));
+        if (core > 2) {
+            circle(g, cx, cy, core + 3, 1.0, 100, 2, withAlpha(0xFF9A3C, (int) (220 * grow)), 6);
+            circle(g, cx, cy, core + 8, 1.0, 120, 2, withAlpha(0xFFD166, (int) (180 * grow)), 8);
+            circle(g, cx, cy, core + 14, 1.0, 140, 1, withAlpha(0xFFFFFF, (int) (140 * grow)), 10);
+            circle(g, cx, cy, core + 1, 1.0, 120, 1, withAlpha(0xFFFFFF, 255), 0);
+            disc(g, cx, cy, core, 0xFF000000);
+        }
+    }
+
+    private static final int[] PLANET_COL = {0xB0B0B0, 0xD27AFF, 0x4D9BFF, 0xFF6A3C, 0xFFD166, 0x4DEEEA};
+
+    /** Hologram of the solar system that overloads and explodes. */
+    private static void solarHud(GuiGraphics g, Minecraft mc, int W, int H) {
+        float in = Math.min(1.0F, age / 20.0F);
+        int cx = W / 2, cy = H / 3;
+        double maxR = Math.min(W, H) * 0.27;
+        if (age < 240) {
+            int jx = age > 200 ? (int) (Math.sin(age * 3.1) * ((age - 200) / 12.0)) : 0;
+            int jy = age > 200 ? (int) (Math.cos(age * 2.7) * ((age - 200) / 14.0)) : 0;
+            int x0 = cx + jx, y0 = cy + jy;
+            for (int i = 0; i < PLANET_R.length; i++) {
+                double rr = maxR * PLANET_R[i] / PLANET_R[PLANET_R.length - 1];
+                circle(g, x0, y0, rr, 0.5, 100, 1, withAlpha(0xAAD0FF, (int) (80 * in)), 0);
+            }
+            int sun = (int) (6 + 4 * Math.min(1.0F, age / 130.0F) + (age > 150 ? 2 * Math.sin(age * 0.4) : 0));
+            int sunCol = age > 200 ? (age % 4 < 2 ? 0xFF4D2E : 0xFFFFFF) : 0xFFD166;
+            disc(g, x0, y0, sun + 4, withAlpha(sunCol, (int) (70 * in)));
+            disc(g, x0, y0, sun, withAlpha(sunCol, (int) (255 * in)));
+            for (int i = 0; i < PLANET_R.length; i++) {
+                double rr = maxR * PLANET_R[i] / PLANET_R[PLANET_R.length - 1];
+                double a = age * (0.9 / PLANET_R[i]) + i * 1.05;
+                int px = (int) (x0 + Math.cos(a) * rr), py = (int) (y0 + Math.sin(a) * rr * 0.5);
+                int sz = i == 4 ? 5 : 3;
+                g.fill(px - sz / 2, py - sz / 2, px + sz / 2 + 1, py + sz / 2 + 1, withAlpha(PLANET_COL[i], (int) (255 * in)));
+                if (i == 4) circle(g, px, py, 6, 0.35, 24, 1, withAlpha(0xFFFFFF, (int) (200 * in)), 0);
+            }
+            if (age > 200) {
+                String warn = age % 8 < 4 ? "!! SYSTEM OVERLOAD !!" : "";
+                if (!warn.isEmpty()) Ui.htext(g, mc.font, warn, cx - Ui.hw(mc.font, warn) / 2, (int) (cy + maxR * 0.5 + 16), 0xFFFF4D2E);
+            }
+        } else {
+            int t = age - 240;
+            if (t < 80) {
+                int fa = (int) ((1.0F - t / 80.0F) * 230);
+                circle(g, cx, cy, t * 14.0, 0.6, 240, 3, withAlpha(0xFF9A3C, fa), 0);
+                circle(g, cx, cy, t * 9.0, 0.6, 200, 2, withAlpha(0xFFFFFF, fa), 0);
+                circle(g, cx, cy, t * 20.0, 0.6, 260, 2, withAlpha(0xFF4D2E, fa / 2), 0);
+                // the planets are flung away
+                for (int i = 0; i < PLANET_R.length; i++) {
+                    double rr = maxR * PLANET_R[i] / PLANET_R[PLANET_R.length - 1];
+                    double a = 240 * (0.9 / PLANET_R[i]) + i * 1.05;
+                    double dx = Math.cos(a), dy = Math.sin(a) * 0.5;
+                    for (int k = 0; k < 5; k++) {
+                        double tt = Math.max(0, t - k * 1.5);
+                        int px = (int) (cx + dx * rr + dx * tt * 7), py = (int) (cy + dy * rr + dy * tt * 7);
+                        g.fill(px, py, px + 4 - k / 2, py + 4 - k / 2, withAlpha(PLANET_COL[i], fa - k * 35));
+                    }
+                }
+                // sparks
+                for (int i = 0; i < 70; i++) {
+                    double a = i * 2.399;
+                    double d = t * (2 + (i % 5) * 1.6);
+                    int px = (int) (cx + Math.cos(a) * d), py = (int) (cy + Math.sin(a) * d * 0.75);
+                    g.fill(px, py, px + 2, py + 2, withAlpha(i % 2 == 0 ? 0xFFD166 : 0xFFFFFF, fa));
+                }
+            }
+        }
     }
 
     /** Falling squares (gold coins or rainbow confetti). The positions come from a fixed pattern so nothing flickers. */
@@ -650,8 +873,9 @@ public class PayFx implements ClientModInitializer {
                 rgb = 0xFFD166;
                 break;
             case LARGE:
-                alpha = (int) (Math.max(0, 1.0F - age / 25.0F) * 110);
-                rgb = 0xFF9A3C;
+                // white flash when the black hole collapses (age 104)
+                alpha = age < 104 || age >= 130 ? 0 : (age < 108 ? (age - 104) * 64 : (int) ((130 - age) / 22.0F * 255));
+                rgb = 0xFFFFFF;
                 break;
             case HUGE:
                 // signature: the screen goes dark for a moment, then a white flash, then ice-blue pulses
@@ -668,11 +892,20 @@ public class PayFx implements ClientModInitializer {
                 }
                 break;
             default:
-                alpha = 90 + (int) (Math.abs(Math.sin(age * 0.4)) * 80);
-                rgb = hsv((age % 40) / 40.0F);
+                if (age < 240) {
+                    // the sun overloads: red pulses
+                    alpha = age > 200 ? (int) (Math.abs(Math.sin(age * 0.5)) * ((age - 200) / 40.0F) * 70) : 0;
+                    rgb = 0xFF4D2E;
+                } else if (age < 256) {
+                    alpha = (int) ((256 - age) / 16.0F * 255);   // supernova flash
+                    rgb = 0xFFFFFF;
+                } else {
+                    alpha = (int) (Math.max(0, 1.0F - (age - 256) / 120.0F) * 70);
+                    rgb = 0xFF7A1E;
+                }
                 break;
         }
-        if (tier.ordinal() >= Tier.LARGE.ordinal()) {
+        if (tier.ordinal() >= Tier.HUGE.ordinal()) {
             // pulsing glow frame around the screen
             int fa = 70 + (int) (Math.abs(Math.sin(age * 0.2)) * 110);
             int fc = (Math.min(255, (int) (fa * Math.min(1.0F, fade * 3))) << 24) | rgb;
@@ -682,27 +915,8 @@ public class PayFx implements ClientModInitializer {
             g.fill(0, t, t, H - t, fc);
             g.fill(W - t, t, W, H - t, fc);
         }
-        if (tier == Tier.LARGE) {
-            // a golden light sweeps across the screen, coins and sparkles fall
-            int sx = (age * 16) % (W + 240) - 120;
-            for (int k = 0; k < 9; k++) {
-                int a = (int) (60 * (1.0F - Math.abs(k - 4) / 5.0F) * Math.min(1.0F, fade * 2));
-                if (a > 0) g.fill(sx + k * 12, 0, sx + k * 12 + 12, H, (a << 24) | 0xFFD166);
-            }
-            sparkles(g, W, H, 40, false, fade);
-        } else if (tier == Tier.CRAZY) {
-            // disco: strobe at the start, a rainbow wash from top and bottom, falling confetti
-            if (age < 120 && age % 10 < 2) g.fill(0, 0, W, H, 0x40FFFFFF);
-            int top = (int) (70 * Math.min(1.0F, fade * 3));
-            if (top > 0) {
-                g.fillGradient(0, 0, W, H / 3, (top << 24) | hsv((age % 60) / 60.0F), 0x00000000);
-                g.fillGradient(0, H - H / 3, W, H, 0x00000000, (top << 24) | hsv(((age + 30) % 60) / 60.0F));
-            }
-            // rainbow scan bar
-            int bx = (age * 9) % (W + 60) - 30;
-            g.fill(bx, 0, bx + 6, H, ((int) (60 * Math.min(1.0F, fade * 3)) << 24) | hsv((age % 50) / 50.0F));
-            sparkles(g, W, H, 90, true, Math.min(1.0F, fade * 2));
-        }
+        if (tier == Tier.LARGE) blackHoleHud(g, W, H);
+        else if (tier == Tier.CRAZY) solarHud(g, mc, W, H);
         if (alpha <= 0) return;
         g.fill(0, 0, W, H, (Math.min(255, alpha) << 24) | rgb);
     }
@@ -799,6 +1013,10 @@ public class PayFx implements ClientModInitializer {
                         trigger(Minecraft.getInstance(), "Tester", a);
                         return 1;
                     })))
+                .then(Extras.countAllNode())
+                .then(Extras.sourcesNode())
+                .then(Extras.profileNode())
+                .then(Extras.setupNode())
                 .then(ClientCommandManager.literal("tax")
                     .then(ClientCommandManager.argument("percent", StringArgumentType.word()).executes(ctx -> {
                         try {
