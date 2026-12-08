@@ -22,6 +22,8 @@ public class TwMenuScreen extends Screen {
     private static final double[] FADE = {0, 10, 20, 30, 60, 120};
     private static final double[] FGOAL = {0, 100, 500, 1000, 2500, 5000, 10000, 50000};
     private static final double[] BOTMIN = {0, 5, 10, 15, 20, 30, 45, 60, 120};
+    private static final double[] YTPOLL = {10, 15, 20, 30, 60};
+    private static final double[] YTSTATS = {15, 30, 60, 120};
     private static final double[] REFRESH = {1, 2, 5, 10, 15, 30, 60, 120};
 
     private abstract static class Row {
@@ -31,18 +33,24 @@ public class TwMenuScreen extends Screen {
         abstract int color();
         abstract void click(int dir);
         boolean header() { return false; }
+        int accent() { return TwitchHud.PURPLE; }
     }
 
     private final List<Row> rows = new ArrayList<>();
     private int x0, top;
 
-    private Row header(String t) {
+    private Row header(String t, int accentColor) {
         return new Row(t) {
+            int accent() { return accentColor; }
             String value() { return ""; }
             int color() { return 0; }
             void click(int d) {}
             boolean header() { return true; }
         };
+    }
+
+    private Row header(String t) {
+        return header(t, TwitchHud.PURPLE);
     }
 
     private Row toggle(String l, BooleanSupplier get, Consumer<Boolean> set) {
@@ -75,6 +83,16 @@ public class TwMenuScreen extends Screen {
 
     public TwMenuScreen() {
         super(Component.literal("TwitchHUD"));
+        rows.add(header("Platforms  (OFF = hidden and not connected)"));
+        rows.add(toggle("Twitch ON / OFF", () -> TwCfg.enabled, v -> {
+            TwCfg.enabled = v;
+            TwChat.restart();
+            TwApi.restart();
+        }));
+        rows.add(toggle("YouTube ON / OFF", () -> YtCfg.enabled, v -> {
+            YtCfg.enabled = v;
+            YtApi.restart();
+        }));
         rows.add(header("Show on screen"));
         rows.add(toggle("Stats block (live / viewers / followers)", () -> TwCfg.showStats, v -> TwCfg.showStats = v));
         rows.add(toggle("Show viewers", () -> TwCfg.showViewers, v -> TwCfg.showViewers = v));
@@ -96,9 +114,20 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Hide chat commands (!...)", () -> TwCfg.hideCommands, v -> TwCfg.hideCommands = v));
         rows.add(toggle("Hide chat bots (Nightbot, ...)", () -> TwCfg.hideBots, v -> TwCfg.hideBots = v));
         rows.add(stepper("Fade chat out after (0 = never)", FADE, () -> TwCfg.chatFade, v -> TwCfg.chatFade = v, " s"));
-        rows.add(toggle("Twitch chat", () -> TwCfg.showChat, v -> TwCfg.showChat = v));
+        rows.add(toggle("Twitch chat (purple)", () -> TwCfg.showChat, v -> TwCfg.showChat = v));
         rows.add(stepper("Chat lines", LINES, () -> TwCfg.chatLines, v -> TwCfg.chatLines = v, ""));
         rows.add(toggle("Also write chat into Minecraft chat", () -> TwCfg.chatInMc, v -> TwCfg.chatInMc = v));
+        rows.add(header("YouTube  (red)", YtCfg.RED));
+        rows.add(toggle("Show YouTube viewers next to Twitch viewers", () -> YtCfg.showViewers, v -> YtCfg.showViewers = v));
+        rows.add(toggle("Show subscribers (under followers)", () -> YtCfg.showSubs, v -> YtCfg.showSubs = v));
+        rows.add(toggle("YouTube chat (red)", () -> YtCfg.showChat, v -> YtCfg.showChat = v));
+        rows.add(toggle("Also write YouTube chat into Minecraft chat", () -> YtCfg.chatInMc, v -> YtCfg.chatInMc = v));
+        rows.add(toggle("Alert on new subscriber", () -> YtCfg.subAlert, v -> YtCfg.subAlert = v));
+        rows.add(stepper("Read YouTube chat every", YTPOLL, () -> YtCfg.chatPoll, v -> YtCfg.chatPoll = v, " s"));
+        rows.add(stepper("Refresh YouTube viewers every", YTSTATS, () -> YtCfg.statsRefresh, v -> YtCfg.statsRefresh = v, " s"));
+        rows.add(toggle("Slow down automatically below 30% quota", () -> YtCfg.autoSlow, v -> YtCfg.autoSlow = v));
+        rows.add(action("Test: YouTube chat message", "show", YtApi::test));
+        rows.add(action("Reconnect YouTube", "go", YtApi::restart));
         rows.add(header("Chat bot  (writes into your Twitch chat)"));
         rows.add(toggle("Bot ON / OFF  (needs permission user:write:chat)", () -> TwBot.enabled, v -> TwBot.enabled = v));
         rows.add(stepper("Timed message every (0 = off, only while live)", BOTMIN, () -> TwBot.timerMin, v -> TwBot.setTimer((int) v), " min"));
@@ -124,7 +153,7 @@ public class TwMenuScreen extends Screen {
 
     private int viewTop() { return 34; }
     private int viewBottom() { return height - 20; }
-    private int contentHeight() { return rows.size() * ROW + 64; }
+    private int contentHeight() { return rows.size() * ROW + 88; }
     private double maxScroll() { return Math.max(0, contentHeight() + 10 - (viewBottom() - viewTop())); }
 
     @Override
@@ -146,7 +175,7 @@ public class TwMenuScreen extends Screen {
         top = viewTop();
         scroll = Math.max(-maxScroll(), Math.min(0, scroll));
         int vb = viewBottom();
-        String title = "T W I T C H H U D";
+        String title = "T W I T C H  +  Y O U T U B E";
         Ui.text(g, font, title, (width - Ui.w(font, title)) / 2, 10, TwitchHud.PURPLE);
         g.fill(x0 - 5, top - 5, x0 + W + 5, vb + 3, 0x609146FF);
         g.fill(x0 - 4, top - 4, x0 + W + 4, vb + 2, 0xE00C0C16);
@@ -155,7 +184,7 @@ public class TwMenuScreen extends Screen {
             if (y >= top && y + ROW - 1 <= vb) {
                 if (r.header()) {
                     g.fill(x0, y + 3, x0 + W, y + ROW - 1, 0xFF22163F);
-                    g.fill(x0, y + 3, x0 + 3, y + ROW - 1, TwitchHud.PURPLE);
+                    g.fill(x0, y + 3, x0 + 3, y + ROW - 1, 0xFF000000 | r.accent());
                     Ui.text(g, font, r.label.toUpperCase(), x0 + 9, y + 6, 0xFFD2B0FF);
                 } else {
                     boolean hov = mx >= x0 && mx < x0 + W && my >= y && my < y + ROW - 1 && my >= top && my < vb;
@@ -172,7 +201,10 @@ public class TwMenuScreen extends Screen {
         line(g, "Chat: " + TwChat.status, x0, y + 12, 0xFFB8B8C8);
         line(g, "Stats: " + TwApi.status, x0, y + 24, 0xFFB8B8C8);
         line(g, "Bot: " + TwBot.status, x0, y + 36, 0xFFB8B8C8);
-        line(g, "Help: /twitch tutorial   and   /twitch help", x0, y + 48, 0xFF7A7A90);
+        line(g, "YouTube: " + YtApi.status, x0, y + 48, 0xFFFF9A9A);
+        line(g, "YouTube quota left today (estimate): " + YtApi.quotaLeftPct() + "%"
+                + (YtApi.slowExtraSec() > 0 ? "  -> chat every " + (int) (YtCfg.chatPoll + YtApi.slowExtraSec()) + " s" : ""), x0, y + 60, 0xFFB8B8C8);
+        line(g, "Help: /twitch tutorial   /twitch help   /youtube tutorial", x0, y + 72, 0xFF7A7A90);
 
         // scrollbar
         double max = maxScroll();
@@ -196,6 +228,7 @@ public class TwMenuScreen extends Screen {
                 rows.get(i).click(mx < x0 + W - 70 ? -1 : 1);
                 TwCfg.save();
                 TwBot.save();
+                YtCfg.save();
                 return true;
             }
         }

@@ -183,7 +183,7 @@ public class PayFx implements ClientModInitializer {
                         en = em.group("name");
                     } catch (IllegalArgumentException ignored) {
                     }
-                    if (ea > 0 && !Guard.isEchoOfOwnPay(ea)) History.add(en == null ? "?" : en, ea, false);
+                    if (ea > 0 && !Guard.isEchoOfOwnPay(ea) && Cfg.countPay) History.add(en == null ? "?" : en, ea, false);
                 } catch (IllegalArgumentException ignored) {
                 }
                 return;
@@ -211,7 +211,7 @@ public class PayFx implements ClientModInitializer {
         if (Cfg.ignored.contains(who.toLowerCase(Locale.ROOT))) return;
         History.Entry big = History.biggest();
         boolean newRecord = Cfg.recordAlert && big != null && a > big.amount() && History.incomeCount() >= 3;
-        History.add(who, a, true);
+        if (Cfg.countPay) History.add(who, a, true);
         Auction.pay(who, a);
         if (Cfg.effects) trigger(mc, who, a);
         if (newRecord) say(mc, "NEW RECORD! " + who + " paid " + fmt(a) + " - your biggest payment so far (before: " + fmt(big.amount()) + ").");
@@ -1014,6 +1014,7 @@ public class PayFx implements ClientModInitializer {
                         return 1;
                     })))
                 .then(Extras.countAllNode())
+                .then(Extras.countNode())
                 .then(Extras.sourcesNode())
                 .then(Extras.profileNode())
                 .then(Extras.setupNode())

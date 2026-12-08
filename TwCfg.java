@@ -16,6 +16,7 @@ final class TwCfg {
     static String clientId = "";
     static String token = "";
 
+    static boolean enabled = true;
     static boolean showStats = true;
     static boolean showFollowers = true;
     static boolean showViewers = true;
@@ -57,6 +58,7 @@ final class TwCfg {
             channel = p.getProperty("channel", "").trim().toLowerCase().replace("#", "");
             clientId = p.getProperty("clientId", "").trim();
             token = p.getProperty("token", "").trim().replace("oauth:", "");
+            enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
             showStats = Boolean.parseBoolean(p.getProperty("showStats", "true"));
             showFollowers = Boolean.parseBoolean(p.getProperty("showFollowers", "true"));
             showViewers = Boolean.parseBoolean(p.getProperty("showViewers", "true"));
@@ -93,6 +95,7 @@ final class TwCfg {
             p.setProperty("channel", channel);
             p.setProperty("clientId", clientId);
             p.setProperty("token", token);
+            p.setProperty("enabled", Boolean.toString(enabled));
             p.setProperty("showStats", Boolean.toString(showStats));
             p.setProperty("showFollowers", Boolean.toString(showFollowers));
             p.setProperty("showViewers", Boolean.toString(showViewers));

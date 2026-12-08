@@ -34,6 +34,12 @@ final class Cfg {
     static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
     static boolean recordAlert = true;
     static double goal = 0;              // daily profit goal (0 = off)
+    static boolean countPay = true;       // payments (received and sent) count in the statistics
+    static boolean countAh = true;        // [AH]    (only with countAll)
+    static boolean countShop = true;      // [Shop]
+    static boolean countSell = true;      // [Sell]
+    static boolean countOrder = true;     // [Order]
+    static boolean countOther = true;     // [Other]
     static boolean countAll = false;      // count AH, /shop, selling ... as well
     static String allExpenseRegex = "";   // empty = built-in
     static String allIncomeRegex = "";
@@ -103,6 +109,12 @@ final class Cfg {
             hudFont = Boolean.parseBoolean(p.getProperty("hudFont", "false"));
             joinSummary = Boolean.parseBoolean(p.getProperty("joinSummary", "true"));
             countAll = Boolean.parseBoolean(p.getProperty("countAll", "false"));
+            countPay = Boolean.parseBoolean(p.getProperty("countPay", "true"));
+            countAh = Boolean.parseBoolean(p.getProperty("countAh", "true"));
+            countShop = Boolean.parseBoolean(p.getProperty("countShop", "true"));
+            countSell = Boolean.parseBoolean(p.getProperty("countSell", "true"));
+            countOrder = Boolean.parseBoolean(p.getProperty("countOrder", "true"));
+            countOther = Boolean.parseBoolean(p.getProperty("countOther", "true"));
             allExpenseRegex = p.getProperty("allExpenseRegex", "");
             allIncomeRegex = p.getProperty("allIncomeRegex", "");
             setupDone = Boolean.parseBoolean(p.getProperty("setupDone", "false"));
@@ -156,6 +168,12 @@ final class Cfg {
             p.setProperty("hudFont", Boolean.toString(hudFont));
             p.setProperty("joinSummary", Boolean.toString(joinSummary));
             p.setProperty("countAll", Boolean.toString(countAll));
+            p.setProperty("countPay", Boolean.toString(countPay));
+            p.setProperty("countAh", Boolean.toString(countAh));
+            p.setProperty("countShop", Boolean.toString(countShop));
+            p.setProperty("countSell", Boolean.toString(countSell));
+            p.setProperty("countOrder", Boolean.toString(countOrder));
+            p.setProperty("countOther", Boolean.toString(countOther));
             p.setProperty("allExpenseRegex", allExpenseRegex);
             p.setProperty("allIncomeRegex", allIncomeRegex);
             p.setProperty("setupDone", Boolean.toString(setupDone));

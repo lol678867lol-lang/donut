@@ -17,7 +17,7 @@ import java.util.List;
 final class TwChat {
     private TwChat() {}
 
-    record Msg(String name, int color, String text, long ts, String badge, boolean hl) {}
+    record Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt) {}
 
     /** Events from the chat (subs, raids, bits): {title, subtitle}. */
     static final java.util.concurrent.ConcurrentLinkedQueue<String[]> EVENTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -32,8 +32,16 @@ final class TwChat {
 
     /** Last n messages, oldest first. */
     static synchronized List<Msg> last(int n) {
-        int from = Math.max(0, MSGS.size() - n);
-        return new ArrayList<>(MSGS.subList(from, MSGS.size()));
+        List<Msg> out = new ArrayList<>();
+        for (int i = MSGS.size() - 1; i >= 0 && out.size() < n; i--) {
+            Msg m = MSGS.get(i);
+            if (m.yt() ? (YtCfg.enabled && YtCfg.showChat) : (TwCfg.enabled && TwCfg.showChat)) out.add(0, m);
+        }
+        return out;
+    }
+
+    static void addExternal(Msg m) {
+        add(m);
     }
 
     private static synchronized void add(Msg m) {
@@ -46,6 +54,10 @@ final class TwChat {
         try {
             if (socket != null) socket.close();
         } catch (Exception ignored) {
+        }
+        if (!TwCfg.enabled) {
+            status = "off";
+            return;
         }
         if (TwCfg.channel.isEmpty()) {
             status = "no channel set  (/twitchhud channel <name>)";
@@ -149,7 +161,7 @@ final class TwChat {
             kw = kw.trim().toLowerCase();
             if (!kw.isEmpty() && low.contains(kw)) hl = true;
         }
-        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl);
+        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl, false);
         if (hl && TwCfg.hlSound) {
             Minecraft mm = Minecraft.getInstance();
             mm.execute(() -> mm.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F)));
@@ -158,7 +170,8 @@ final class TwChat {
         if (TwCfg.chatInMc) {
             Minecraft mc = Minecraft.getInstance();
             mc.execute(() -> {
-                if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Twitch] " + m.name() + ": " + m.text()), false);
+                if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Twitch] ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xB06CFF))
+                        .append(Component.literal(m.name() + ": " + m.text())), false);
             });
         }
     }

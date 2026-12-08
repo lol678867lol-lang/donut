@@ -59,10 +59,18 @@ public final class TwitchHud {
         return Math.round(shownViewers);
     }
 
+    static boolean ytShown(boolean preview) {
+        return YtCfg.enabled && (preview || !YtCfg.apiKey.isEmpty());
+    }
+
+    static boolean viewersLine(boolean preview) {
+        return (TwCfg.enabled && TwCfg.showViewers) || (ytShown(preview) && YtCfg.showViewers);
+    }
+
     static int statsLines(boolean preview) {
-        return 1 + (TwCfg.showViewers ? 1 : 0) + (TwCfg.showFollowers ? 1 : 0) + (TwCfg.showChatters ? 1 : 0)
-                + (TwCfg.showUptime ? 1 : 0) + (TwCfg.showPeak ? 1 : 0) + (TwCfg.followGoal > 0 ? 1 : 0)
-                + (TwCfg.showFollowerList ? 1 + followerRows(preview) : 0);
+        return 1 + (viewersLine(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showFollowers ? 1 : 0) + (ytShown(preview) && YtCfg.showSubs ? 1 : 0) + (TwCfg.enabled && TwCfg.showChatters ? 1 : 0)
+                + (TwCfg.enabled && TwCfg.showUptime ? 1 : 0) + (TwCfg.enabled && TwCfg.showPeak ? 1 : 0) + ((TwCfg.enabled && TwCfg.followGoal > 0) ? 1 : 0)
+                + (TwCfg.enabled && TwCfg.showFollowerList ? 1 + followerRows(preview) : 0);
     }
 
     static int followerRows(boolean preview) {
@@ -84,6 +92,16 @@ public final class TwitchHud {
         mc.player.displayClientMessage(Component.literal("[Twitch] " + title + " " + sub), false);
     }
 
+    private static void subAlert(Minecraft mc, long total) {
+        if (mc.player == null) return;
+        mc.gui.setTimes(5, 60, 15);
+        mc.gui.setTitle(Component.literal("NEW SUBSCRIBER!").withStyle(Style.EMPTY.withColor(0xFF4D4D)));
+        mc.gui.setSubtitle(Component.literal("YouTube: " + num(total) + " subscribers").withStyle(Style.EMPTY.withColor(0xFFFFFF)));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.3F));
+        mc.player.displayClientMessage(Component.literal("[YouTube] ").withStyle(Style.EMPTY.withColor(0xFF4D4D))
+                .append(Component.literal("New subscriber! Now " + num(total))), false);
+    }
+
     private static void followAlert(Minecraft mc, String name) {
         alert(mc, "NEW FOLLOWER!", name, 1.3F);
     }
@@ -92,14 +110,20 @@ public final class TwitchHud {
     static int drawStats(GuiGraphics g, Minecraft mc, int x, int y, boolean preview) {
         Font f = mc.font;
         boolean live = preview || TwApi.live;
-        String l1 = (live ? "LIVE" : "OFFLINE");
-        String l2 = "Viewers: " + (preview ? "123" : num(viewersShown()));
+        String l1 = TwCfg.enabled ? (live ? "LIVE" : "OFFLINE") : "";
+        boolean yt = ytShown(preview);
+        boolean vTw = (TwCfg.enabled && TwCfg.showViewers), vYt = yt && YtCfg.showViewers;
+        String l2 = vTw ? "Viewers: " + (preview ? "123" : num(viewersShown())) : "Viewers";
+        String l2b = vYt ? "  |  YT " + (preview ? "45" : num(YtApi.viewers)) : "";
+        String l1b = yt ? (TwCfg.enabled ? "  |  YT " : "YT ") + (preview || YtApi.live ? "LIVE" : "OFFLINE") : "";
+        boolean subsOn = yt && YtCfg.showSubs;
+        String l8 = "Subscribers: " + (preview ? "1.2K" : YtApi.subsHidden ? "hidden" : num(YtApi.subs));
         String l4 = "Chatters: " + (preview ? "87" : num(TwApi.chatters));
-        boolean showCh = TwCfg.showChatters;
+        boolean showCh = (TwCfg.enabled && TwCfg.showChatters);
         String l3 = "Followers: " + (preview ? "4.5K" : num(TwApi.followers));
         int lines = statsLines(preview);
         java.util.List<String> fl = new java.util.ArrayList<>();
-        if (TwCfg.showFollowerList) {
+        if (TwCfg.enabled && TwCfg.showFollowerList) {
             if (preview) {
                 fl.add("+ NewFollowerOne");
                 fl.add("+ NewFollowerTwo");
@@ -109,51 +133,58 @@ public final class TwitchHud {
                 if (fl.isEmpty()) fl.add("(none yet)");
             }
         }
-        int w = Math.max(Math.max(Ui.hw(f, l1), showCh ? Ui.hw(f, l4) : 0),
-                Math.max(TwCfg.showViewers ? Ui.hw(f, l2) : 0, TwCfg.showFollowers ? Ui.hw(f, l3) : 0));
-        if (TwCfg.showFollowerList) {
+        int w = Math.max(Math.max(Ui.hw(f, l1 + l1b), showCh ? Ui.hw(f, l4) : 0),
+                Math.max(viewersLine(preview) ? Ui.hw(f, l2 + l2b) : 0, (TwCfg.enabled && TwCfg.showFollowers) ? Ui.hw(f, l3) : 0));
+        if (subsOn) w = Math.max(w, Ui.hw(f, l8));
+        if (TwCfg.enabled && TwCfg.showFollowerList) {
             w = Math.max(w, Ui.hw(f, "Latest followers"));
             for (String s : fl) w = Math.max(w, Ui.hw(f, s));
         }
         String l5 = "Uptime: " + (preview ? "1:23:45" : uptime());
         String l6 = "Follow goal: " + (preview ? "4.5K" : num(TwApi.followers)) + " / " + num((long) TwCfg.followGoal);
         String l7 = "Peak viewers: " + (preview ? "150" : num(TwApi.peak));
-        if (TwCfg.showUptime) w = Math.max(w, Ui.hw(f, l5));
-        if (TwCfg.showPeak) w = Math.max(w, Ui.hw(f, l7));
-        if (TwCfg.followGoal > 0) w = Math.max(w, Ui.hw(f, l6));
+        if (TwCfg.enabled && TwCfg.showUptime) w = Math.max(w, Ui.hw(f, l5));
+        if (TwCfg.enabled && TwCfg.showPeak) w = Math.max(w, Ui.hw(f, l7));
+        if ((TwCfg.enabled && TwCfg.followGoal > 0)) w = Math.max(w, Ui.hw(f, l6));
         w += 14;
         g.fill(x - 2, y - 2, x + w, y + lines * 10 + 2, 0x90000000);
         g.fill(x - 2, y - 2, x, y + lines * 10 + 2, PURPLE);
         int yy = y;
-        Ui.htext(g, f, l1, x + 4, yy, live ? 0xFFFF4D4D : 0xFF9A9AB0);
+        Ui.htext(g, f, l1, x + 4, yy, live ? 0xFFB06CFF : 0xFF9A9AB0);
+        if (yt) Ui.htext(g, f, l1b, x + 4 + Ui.hw(f, l1), yy, (preview || YtApi.live) ? YtCfg.RED : 0xFF9A9AB0);
         yy += 10;
-        if (TwCfg.showViewers) {
+        if (viewersLine(preview)) {
             Ui.htext(g, f, l2, x + 4, yy, 0xFFFFFFFF);
+            if (vYt) Ui.htext(g, f, l2b, x + 4 + Ui.hw(f, l2), yy, YtCfg.RED);
             yy += 10;
         }
-        if (TwCfg.showFollowers) {
+        if (TwCfg.enabled && TwCfg.showFollowers) {
             Ui.htext(g, f, l3, x + 4, yy, 0xFFFFFFFF);
+            yy += 10;
+        }
+        if (subsOn) {
+            Ui.htext(g, f, l8, x + 4, yy, 0xFFFF7A7A);
             yy += 10;
         }
         if (showCh) {
             Ui.htext(g, f, l4, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
-        if (TwCfg.showUptime) {
+        if (TwCfg.enabled && TwCfg.showUptime) {
             Ui.htext(g, f, l5, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
-        if (TwCfg.showPeak) {
+        if (TwCfg.enabled && TwCfg.showPeak) {
             Ui.htext(g, f, l7, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
-        if (TwCfg.followGoal > 0) {
+        if ((TwCfg.enabled && TwCfg.followGoal > 0)) {
             double fr = preview ? 0.9 : Math.max(0, Math.min(1, TwApi.followers / TwCfg.followGoal));
             g.fill(x + 2, yy - 1, x + 2 + (int) ((w - 4) * fr), yy + 9, 0x709146FF);
             Ui.htext(g, f, l6, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
-        if (TwCfg.showFollowerList) {
+        if (TwCfg.enabled && TwCfg.showFollowerList) {
             Ui.htext(g, f, "Latest followers", x + 4, yy, 0xFFD2B0FF);
             yy += 10;
             for (String s : fl) {
@@ -181,19 +212,24 @@ public final class TwitchHud {
         int w = chatWidth(mc);
         int rows = msgs.isEmpty() ? 3 : msgs.size();
         g.fill(x - 2, y - 2, x + w, y + rows * 10 + 2, 0x80000000);
-        g.fill(x - 2, y - 2, x, y + rows * 10 + 2, PURPLE);
         if (msgs.isEmpty()) {
-            String[] s = {"ViewerOne: hello!", "ViewerTwo: nice stream", "ViewerThree: Kappa"};
-            int[] c = {0xFFFF6A6A, 0xFF66FF99, 0xFF4DEEEA};
+            g.fill(x - 2, y - 2, x, y + 22, PURPLE);
+            g.fill(x - 2, y + 22, x, y + 32, YtCfg.RED);
+            String[] s = {"ViewerOne: hello!", "ViewerTwo: nice stream", "YouTubeViewer: hi from YouTube!"};
+            int[] c = {0xFFB06CFF, 0xFFB06CFF, YtCfg.RED};
             for (int i = 0; i < 3; i++) Ui.htext(g, f, s[i], x + 4, y + i * 10, c[i]);
             return;
+        }
+        for (int i = 0; i < msgs.size(); i++) {
+            g.fill(x - 2, y + i * 10 - (i == 0 ? 2 : 0), x, y + i * 10 + 10 + (i == msgs.size() - 1 ? 2 : 0),
+                    msgs.get(i).yt() ? YtCfg.RED : PURPLE);
         }
         for (int i = 0; i < msgs.size(); i++) {
             TwChat.Msg m = msgs.get(i);
             if (m.hl()) g.fill(x - 1, y + i * 10 - 1, x + w - 1, y + i * 10 + 9, 0x70FFD166);
             String name = (TwCfg.showBadges && !m.badge().isEmpty() ? m.badge() + " " : "") + m.name() + ": ";
             int nw = Ui.hw(f, name);
-            Ui.htext(g, f, name, x + 4, y + i * 10, m.color());
+            Ui.htext(g, f, name, x + 4, y + i * 10, m.yt() ? YtCfg.RED : 0xFFB06CFF);
             Ui.htext(g, f, fit(f, m.text(), w - nw - 8), x + 4 + nw, y + i * 10, 0xFFFFFFFF);
         }
     }
@@ -201,19 +237,21 @@ public final class TwitchHud {
     private static void hud(GuiGraphics g, Minecraft mc) {
         if (mc.screen instanceof TwLayoutScreen) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
-        if (TwCfg.showStats) drawStats(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
-        if (TwCfg.showChat) drawChat(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
-        TwFx.hud(g, mc);
+        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false))) drawStats(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
+        if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat)) drawChat(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
+        if (TwCfg.enabled) TwFx.hud(g, mc);
     }
 
     static void reconnect() {
         TwChat.restart();
         TwApi.restart();
+        YtApi.restart();
     }
 
     static void init(KeyMapping.Category category) {
         TwCfg.load();
         TwBot.load();
+        YtCfg.load();
         reconnect();
 
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -228,6 +266,10 @@ public final class TwitchHud {
             while ((nf = TwApi.NEW_FOLLOWS.poll()) != null) {
                 TwBot.onFollow(nf);
                 if (TwCfg.followAlert) TwFx.follow(nf);
+            }
+            Long ns;
+            while ((ns = YtApi.NEW_SUBS.poll()) != null) {
+                if (YtCfg.subAlert) subAlert(mc, ns);
             }
             String[] ev;
             while ((ev = TwChat.EVENTS.poll()) != null) {
@@ -248,6 +290,7 @@ public final class TwitchHud {
         }));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> TwHelp.register(dispatcher));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> YtHelp.register(dispatcher));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("twitchhud", "overlay"),

@@ -98,7 +98,7 @@ public class TwLayoutScreen extends Screen {
             dy = (int) my - sy();
             return true;
         }
-        if (TwCfg.showChat && overChat(mx, my)) {
+        if ((TwCfg.showChat || YtCfg.showChat) && overChat(mx, my)) {
             selected = grabbed = 1;
             dx = (int) mx - cx();
             dy = (int) my - cy();

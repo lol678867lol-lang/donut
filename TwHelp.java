@@ -214,6 +214,7 @@ final class TwHelp {
                 cmd(s, "/twitch help bot         chat bot");
                 cmd(s, "/twitch help problems    something does not work");
                 plain(s, "New here? Start with /twitch tutorial");
+                plain(s, "YouTube (viewers, subscribers, chat): /youtube tutorial");
             }
         }
         return 1;
@@ -233,6 +234,22 @@ final class TwHelp {
                                 .executes(ctx -> tutorial(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "step"))))
                         .executes(ctx -> tutorial(ctx.getSource(), 1)))
                 .then(help)
+                .then(ClientCommandManager.literal("on").executes(ctx -> {
+                    TwCfg.enabled = true;
+                    TwCfg.save();
+                    TwChat.restart();
+                    TwApi.restart();
+                    ctx.getSource().sendFeedback(Component.literal("Twitch ON."));
+                    return 1;
+                }))
+                .then(ClientCommandManager.literal("off").executes(ctx -> {
+                    TwCfg.enabled = false;
+                    TwCfg.save();
+                    TwChat.restart();
+                    TwApi.restart();
+                    ctx.getSource().sendFeedback(Component.literal("Twitch OFF (hidden, not connected). /twitch on to show it again."));
+                    return 1;
+                }))
                 .then(TwBot.node())
                 .then(ClientCommandManager.literal("test")
                         .then(ClientCommandManager.literal("follow").executes(ctx -> {

@@ -47,6 +47,10 @@ final class TwApi {
         chatters = -1;
         recentFollowers = java.util.List.of();
         seenIds = new java.util.HashSet<>();
+        if (!TwCfg.enabled) {
+            status = "off";
+            return;
+        }
         if (TwCfg.channel.isEmpty()) {
             status = "no channel set";
             return;

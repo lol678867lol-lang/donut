@@ -21,6 +21,16 @@ final class Guard {
 
     private static String pending;
     private static long pendingAt;
+    private static int pendingHave, pendingNeed;
+    private static int slotHave, slotNeed;
+
+    /** How many confirmations an amount needs: over 150M = 5, over 80M = 4, over 20M = 3, over your own limit = 1, else 0. */
+    static int needFor(double amount, double limit) {
+        if (amount > 150_000_000) return 5;
+        if (amount > 80_000_000) return 4;
+        if (amount > 20_000_000) return 3;
+        return amount > limit ? 1 : 0;
+    }
     private static boolean bypass;
 
     private static Slot lastSlot;
@@ -69,7 +79,7 @@ final class Guard {
         if (p.length < 3 || !p[0].equalsIgnoreCase("pay")) return;
         double a = PayFx.parseAmount(p[2]);
         if (a > 0) {
-            History.add(p[1], a, false);
+            if (Cfg.countPay) History.add(p[1], a, false);
             lastPayAmount = a;
             lastPayAt = System.currentTimeMillis();
         }
@@ -96,17 +106,29 @@ final class Guard {
         String[] p = cmd.trim().split("\\s+");
         if (p.length < 3 || !p[0].equalsIgnoreCase("pay")) return true;
         double a = PayFx.parseAmount(p[2]);
-        if (a < 0 || a <= Cfg.payLimit) return true;
+        if (a < 0) return true;
+        int need = needFor(a, Cfg.payLimit);
+        if (need == 0) return true;
         long now = System.currentTimeMillis();
+        Minecraft mc = Minecraft.getInstance();
         if (cmd.equals(pending) && now - pendingAt < 15_000) {
-            pending = null;
-            return true;
+            pendingHave++;
+            pendingAt = now;
+            if (pendingHave >= pendingNeed) {
+                pending = null;
+                return true;
+            }
+            warn(mc, "CONFIRM " + pendingHave + " / " + pendingNeed, "/pay " + p[1] + " " + PayFx.fmt(a)
+                    + " - send it " + (pendingNeed - pendingHave) + " more time(s), or /payfx yes");
+            return false;
         }
         pending = cmd;
         pendingAt = now;
-        warn(Minecraft.getInstance(), "BIG PAYMENT!",
+        pendingHave = 0;
+        pendingNeed = need;
+        warn(mc, "BIG PAYMENT!",
                 "/pay " + p[1] + " " + PayFx.fmt(a) + (History.knows(p[1]) ? "" : "  (NEW recipient - check the name!)")
-                        + " - send the command again to confirm, or type /payfx yes");
+                        + " - needs " + need + " confirmation(s): send the command again " + need + "x, or /payfx yes");
         return false;
     }
 
@@ -114,6 +136,12 @@ final class Guard {
     static boolean confirm() {
         Minecraft mc = Minecraft.getInstance();
         if (pending == null || System.currentTimeMillis() - pendingAt > 15_000 || mc.getConnection() == null) return false;
+        pendingHave++;
+        pendingAt = System.currentTimeMillis();
+        if (pendingHave < pendingNeed) {
+            warn(mc, "CONFIRM " + pendingHave + " / " + pendingNeed, "/payfx yes " + (pendingNeed - pendingHave) + " more time(s)");
+            return true;
+        }
         String c = pending;
         pending = null;
         bypass = true;
@@ -156,16 +184,26 @@ final class Guard {
         Slot s = slotAt(acs, screen, mx, my);
         if (s == null || !s.hasItem()) return true;
         double price = priceOf(s.getItem());
-        if (price <= Cfg.ahLimit) return true;
+        int need = needFor(price, Cfg.ahLimit);
+        if (need == 0) return true;
         long now = System.currentTimeMillis();
         if (s == lastSlot && now - lastSlotAt < 10_000) {
-            lastSlot = null;
-            return true;
+            slotHave++;
+            lastSlotAt = now;
+            if (slotHave >= slotNeed) {
+                lastSlot = null;
+                return true;
+            }
+            warn(Minecraft.getInstance(), "CONFIRM " + slotHave + " / " + slotNeed,
+                    s.getItem().getHoverName().getString() + " - click " + (slotNeed - slotHave) + " more time(s)");
+            return false;
         }
         lastSlot = s;
         lastSlotAt = now;
+        slotHave = 0;
+        slotNeed = need;
         warn(Minecraft.getInstance(), "EXPENSIVE PURCHASE!",
-                s.getItem().getHoverName().getString() + " costs " + PayFx.fmt(price) + " - click again to buy");
+                s.getItem().getHoverName().getString() + " costs " + PayFx.fmt(price) + " - click " + need + " more time(s) to buy");
         return false;
     }
 }

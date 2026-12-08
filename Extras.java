@@ -64,6 +64,7 @@ final class Extras {
             boolean income = pass == 1;
             java.util.regex.Matcher m = (income ? inc : exp).matcher(text);
             if (!m.find()) continue;
+            if (!aboutMe(mc, text.substring(0, m.start()))) continue;
             double a;
             try {
                 String suf = "";
@@ -78,11 +79,80 @@ final class Extras {
             if (a <= 0) continue;
             if (!income && Guard.isEchoOfOwnPay(a)) return true;
             String tag = Guard.sourceTag();
+            if (!tagEnabled(tag)) return true;
             History.add(tag, a, income);
             if (debug) PayFx.say(mc, "Counted " + (income ? "income " : "expense ") + PayFx.fmt(a) + " as " + tag);
             return true;
         }
         return false;
+    }
+
+    /**
+     * Only things YOU did count. The text in front of the verb (bought / sold ...) must be empty,
+     * contain \"you\" or your own name. "Test sold something for 10m" (a friend) is skipped.
+     */
+    static boolean aboutMe(Minecraft mc, String prefix) {
+        String p = prefix.replaceAll("\\[[^\\]]*\\]", " ").replaceAll("[^\\p{L}\\p{N}_ ]", " ").trim().toLowerCase(Locale.ROOT);
+        if (p.isEmpty()) return true;
+        for (String w : p.split("\\s+")) {
+            if (w.equals("you") || w.equals("youre")) return true;
+        }
+        try {
+            String me = mc.player == null ? "" : mc.player.getName().getString().toLowerCase(Locale.ROOT);
+            if (!me.isEmpty() && p.contains(me)) return true;
+        } catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
+    /** Is this source switched on in the settings? */
+    static boolean tagEnabled(String tag) {
+        switch (tag) {
+            case "[AH]": return Cfg.countAh;
+            case "[Shop]": return Cfg.countShop;
+            case "[Sell]": return Cfg.countSell;
+            case "[Order]": return Cfg.countOrder;
+            default: return Cfg.countOther;
+        }
+    }
+
+    private static String onOff(boolean b) {
+        return b ? "ON" : "OFF";
+    }
+
+    /** /payfx count [payments|ah|shop|sell|order|other] [on|off] */
+    static LiteralArgumentBuilder<FabricClientCommandSource> countNode() {
+        LiteralArgumentBuilder<FabricClientCommandSource> n = ClientCommandManager.literal("count")
+                .executes(ctx -> {
+                    FabricClientCommandSource s = ctx.getSource();
+                    reply(s, "What counts in your statistics:");
+                    reply(s, "  payments (received + sent): " + onOff(Cfg.countPay));
+                    reply(s, "  [AH]: " + onOff(Cfg.countAh) + "   [Shop]: " + onOff(Cfg.countShop) + "   [Sell]: " + onOff(Cfg.countSell)
+                            + "   [Order]: " + onOff(Cfg.countOrder) + "   [Other]: " + onOff(Cfg.countOther));
+                    reply(s, "  AH / Shop / Sell / Order / Other only count while /payfx countall is ON (now " + onOff(Cfg.countAll) + ").");
+                    reply(s, "Change: /payfx count payments|ah|shop|sell|order|other on|off");
+                    return 1;
+                });
+        String[] names = {"payments", "ah", "shop", "sell", "order", "other"};
+        for (String name : names) {
+            n.then(ClientCommandManager.literal(name)
+                    .then(ClientCommandManager.literal("on").executes(ctx -> setCount(ctx.getSource(), name, true)))
+                    .then(ClientCommandManager.literal("off").executes(ctx -> setCount(ctx.getSource(), name, false))));
+        }
+        return n;
+    }
+
+    private static int setCount(FabricClientCommandSource s, String name, boolean on) {
+        switch (name) {
+            case "payments" -> Cfg.countPay = on;
+            case "ah" -> Cfg.countAh = on;
+            case "shop" -> Cfg.countShop = on;
+            case "sell" -> Cfg.countSell = on;
+            case "order" -> Cfg.countOrder = on;
+            default -> Cfg.countOther = on;
+        }
+        Cfg.save();
+        return reply(s, "Counting " + name + ": " + onOff(on));
     }
 
     private static int reply(FabricClientCommandSource s, String text) {

@@ -101,6 +101,13 @@ public class PayFxScreen extends Screen {
         rows.add(action(">> TEXT EDITOR (own texts) <<", "open", () -> Minecraft.getInstance().setScreen(new TextEditorScreen())));
         rows.add(action(">> SETUP ASSISTANT <<", "open", () -> Minecraft.getInstance().setScreen(new SetupScreen())));
         rows.add(toggle("Count EVERYTHING (AH, /shop, selling)", () -> Cfg.countAll, v -> Cfg.countAll = v));
+        rows.add(header("What counts in the statistics"));
+        rows.add(toggle("Payments (received and sent)", () -> Cfg.countPay, v -> Cfg.countPay = v));
+        rows.add(toggle("AH purchases / sales     [AH]", () -> Cfg.countAh, v -> Cfg.countAh = v));
+        rows.add(toggle("/shop purchases          [Shop]", () -> Cfg.countShop, v -> Cfg.countShop = v));
+        rows.add(toggle("Selling (/sell)          [Sell]", () -> Cfg.countSell, v -> Cfg.countSell = v));
+        rows.add(toggle("Orders                   [Order]", () -> Cfg.countOrder, v -> Cfg.countOrder = v));
+        rows.add(toggle("Everything else          [Other]", () -> Cfg.countOther, v -> Cfg.countOther = v));
         rows.add(header("Profiles  (all PayFX settings)"));
         rows.add(action("Save current settings as 'streaming'", "save", () -> Extras.saveProfile("streaming")));
         rows.add(action("Save current settings as 'normal'", "save", () -> Extras.saveProfile("normal")));
