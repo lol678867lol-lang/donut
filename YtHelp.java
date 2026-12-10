@@ -122,6 +122,11 @@ final class YtHelp {
                                     ? "Automatic live detection (no video id)." : "Fixed stream video id: " + YtCfg.videoId));
                             return 1;
                         })))
+                .then(ClientCommandManager.literal("test").executes(ctx -> {
+                    TwFx.ytSub(12345);
+                    TwFx.ytMember("TestMember");
+                    return 1;
+                }))
                 .then(ClientCommandManager.literal("status").executes(ctx -> {
                     ctx.getSource().sendFeedback(Component.literal("YouTube: " + YtApi.status));
                     ctx.getSource().sendFeedback(Component.literal("Quota left today (estimate): " + YtApi.quotaLeftPct() + "%, chat every "

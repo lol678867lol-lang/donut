@@ -55,8 +55,8 @@ public class TextEditorScreen extends Screen {
 
     private boolean over(TextHud.T t, double mx, double my) {
         int x = px(t), y = py(t);
-        int w = Math.max(20, Ui.hw(font, TextHud.resolve(t.text)));
-        return mx >= x - 2 && mx < x + w + 2 && my >= y - 2 && my < y + 11;
+        int w = (int) (Math.max(20, Ui.hw(font, TextHud.resolve(t.text))) * t.size);
+        return mx >= x - 2 && mx < x + w + 2 && my >= y - 2 && my < y + (int) (11 * t.size);
     }
 
     @Override
@@ -83,12 +83,12 @@ public class TextEditorScreen extends Screen {
             String s = TextHud.resolve(t.text);
             int x = px(t), y = py(t);
             if (t == sel) {
-                int w = Ui.hw(font, s);
-                g.fill(x - 3, y - 3, x + w + 3, y + 12, grabbed ? 0x80FFD166 : 0x60B06CFF);
+                int w = (int) (Ui.hw(font, s) * t.size);
+                g.fill(x - 3, y - 3, x + w + 3, y + (int) (12 * t.size), grabbed ? 0x80FFD166 : 0x60B06CFF);
             } else if (over(t, mx, my)) {
-                g.fill(x - 2, y - 2, x + Ui.hw(font, s) + 2, y + 11, 0x30FFFFFF);
+                g.fill(x - 2, y - 2, x + (int) (Ui.hw(font, s) * t.size) + 2, y + (int) (11 * t.size), 0x30FFFFFF);
             }
-            TextHud.draw(g, font, s, x, y, t.color, t.effect);
+            TextHud.drawSized(g, font, s, x, y, t.color, t.effect, t.size);
         }
         if (TextHud.LIST.isEmpty()) {
             String e = "No texts yet - click \"+ Add text\" below.";
@@ -103,22 +103,35 @@ public class TextEditorScreen extends Screen {
         String shown = help;
         while (Ui.w(font, shown) > width - 10 && shown.length() > 10) shown = shown.substring(0, shown.length() - 1);
         Ui.text(g, font, shown, 6, height - 76, grabbed ? 0xFFFFD166 : 0xFF9A9AB0);
-        Ui.text(g, font, sel == null ? "Type your text here, then click \"+ Add text\"  (or click a text to edit it):" : "What the text says:   (effect: " + TextHud.EFFECTS[sel.effect] + ")", box.getX(), height - 68, 0xFFB8B8C8);
+        Ui.text(g, font, sel == null ? "Type your text here, then click \"+ Add text\"  (or click a text to edit it):" : "What the text says:   (effect: " + TextHud.EFFECTS[sel.effect] + ", size: " + sel.size + "x)", box.getX(), height - 68, 0xFFB8B8C8);
         box.render(g, mx, my, delta);
 
         btnY = height - 34;
-        String[] names = {"+ Add text", "Delete", "Color", "Effect", "Done"};
-        int bw = 72, gap = 8;
-        int total = names.length * bw + (names.length - 1) * gap;
-        int x0 = (width - total) / 2;
-        for (int i = 0; i < names.length; i++) {
-            int x = x0 + i * (bw + gap);
+        int[] bx = btnXs();
+        for (int i = 0; i < NAMES.length; i++) {
+            int x = bx[i], bw = BW[i];
             boolean hov = mx >= x && mx < x + bw && my >= btnY && my < btnY + 18;
-            int base = i == 1 ? 0xFF3A1414 : (i == 4 ? 0xFF1E4A2E : 0xFF2A1A4A);
+            int base = i == 1 ? 0xFF3A1414 : (i == 7 ? 0xFF1E4A2E : (i == 3 || i == 5 ? 0xFF3A2A6A : 0xFF2A1A4A));
             g.fill(x, btnY, x + bw, btnY + 18, hov ? base + 0x00181818 : base);
             if (i == 2 && sel != null) g.fill(x + 4, btnY + 14, x + bw - 4, btnY + 16, sel.color);
-            Ui.text(g, font, names[i], x + (bw - Ui.w(font, names[i])) / 2, btnY + 5, 0xFFFFFFFF);
+            Ui.text(g, font, NAMES[i], x + (bw - Ui.w(font, NAMES[i])) / 2, btnY + 5, 0xFFFFFFFF);
         }
+    }
+
+    private static final String[] NAMES = {"+ Add text", "Delete", "Color", "...", "Effect", "...", "Size", "Done"};
+    private static final int[] BW = {72, 72, 72, 18, 72, 18, 72, 72};
+    private static final int[] GAP = {8, 8, 2, 8, 2, 8, 8, 0};
+
+    private int[] btnXs() {
+        int total = 0;
+        for (int i = 0; i < BW.length; i++) total += BW[i] + GAP[i];
+        int x = (width - total) / 2;
+        int[] out = new int[BW.length];
+        for (int i = 0; i < BW.length; i++) {
+            out[i] = x;
+            x += BW[i] + GAP[i];
+        }
+        return out;
     }
 
     @Override
@@ -131,12 +144,10 @@ public class TextEditorScreen extends Screen {
             return true;
         }
         if (my >= btnY && my < btnY + 18) {
-            int bw = 72, gap = 8;
-            int total = 5 * bw + 4 * gap;
-            int x0 = (width - total) / 2;
-            int i = (int) ((mx - x0) / (bw + gap));
-            double within = (mx - x0) - i * (bw + gap);
-            if (mx >= x0 && i >= 0 && i < 5 && within < bw) {
+            int[] bx = btnXs();
+            int i = -1;
+            for (int k = 0; k < BW.length; k++) if (mx >= bx[k] && mx < bx[k] + BW[k]) i = k;
+            if (i >= 0) {
                 switch (i) {
                     case 0 -> {
                         // text typed into the box before pressing the button becomes the new text
@@ -166,8 +177,23 @@ public class TextEditorScreen extends Screen {
                         }
                     }
                     case 3 -> {
+                        if (sel != null) net.minecraft.client.Minecraft.getInstance().setScreen(new PickerScreen(this, sel, true));
+                    }
+                    case 4 -> {
                         if (sel != null) {
                             sel.effect = (sel.effect + 1) % TextHud.EFFECTS.length;
+                            TextHud.save();
+                        }
+                    }
+                    case 5 -> {
+                        if (sel != null) net.minecraft.client.Minecraft.getInstance().setScreen(new PickerScreen(this, sel, false));
+                    }
+                    case 6 -> {
+                        if (sel != null) {
+                            double[] sizes = {1, 1.5, 2, 3, 4, 6, 8};
+                            int k = 0;
+                            for (int c = 0; c < sizes.length; c++) if (Math.abs(sizes[c] - sel.size) < 0.01) k = c;
+                            sel.size = sizes[(k + 1) % sizes.length];
                             TextHud.save();
                         }
                     }

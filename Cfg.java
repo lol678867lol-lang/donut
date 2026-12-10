@@ -34,6 +34,8 @@ final class Cfg {
     static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
     static boolean recordAlert = true;
     static double goal = 0;              // daily profit goal (0 = off)
+    static boolean goalEffect = true;    // big effect when the daily goal is reached
+    static boolean goalMilestones = true; // pop-ups at 25 / 50 / 75 %
     static boolean countPay = true;       // payments (received and sent) count in the statistics
     static boolean countAh = true;        // [AH]    (only with countAll)
     static boolean countShop = true;      // [Shop]
@@ -97,6 +99,8 @@ final class Cfg {
             payListMode = p.getProperty("payListMode", "both");
             payListCount = Double.parseDouble(p.getProperty("payListCount", "5"));
             goal = Double.parseDouble(p.getProperty("goal", "0"));
+            goalEffect = Boolean.parseBoolean(p.getProperty("goalEffect", "true"));
+            goalMilestones = Boolean.parseBoolean(p.getProperty("goalMilestones", "true"));
             recordAlert = Boolean.parseBoolean(p.getProperty("recordAlert", "true"));
             for (String v : p.getProperty("vips", "").split(",")) if (!v.isBlank()) vips.add(v.trim().toLowerCase());
             for (String v : p.getProperty("ignored", "").split(",")) if (!v.isBlank()) ignored.add(v.trim().toLowerCase());
@@ -156,6 +160,8 @@ final class Cfg {
             p.setProperty("payListMode", payListMode);
             p.setProperty("payListCount", Double.toString(payListCount));
             p.setProperty("goal", Double.toString(goal));
+            p.setProperty("goalEffect", Boolean.toString(goalEffect));
+            p.setProperty("goalMilestones", Boolean.toString(goalMilestones));
             p.setProperty("recordAlert", Boolean.toString(recordAlert));
             p.setProperty("vips", String.join(",", vips));
             p.setProperty("ignored", String.join(",", ignored));

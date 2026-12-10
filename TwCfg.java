@@ -18,6 +18,9 @@ final class TwCfg {
 
     static boolean enabled = true;
     static boolean showStats = true;
+    static double hudScale = 100;
+    static boolean subFx = true;
+    static boolean goalFx = true;
     static boolean showFollowers = true;
     static boolean showViewers = true;
     static boolean showChat = true;
@@ -60,6 +63,9 @@ final class TwCfg {
             token = p.getProperty("token", "").trim().replace("oauth:", "");
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
             showStats = Boolean.parseBoolean(p.getProperty("showStats", "true"));
+            hudScale = Double.parseDouble(p.getProperty("hudScale", "100"));
+            subFx = Boolean.parseBoolean(p.getProperty("subFx", "true"));
+            goalFx = Boolean.parseBoolean(p.getProperty("goalFx", "true"));
             showFollowers = Boolean.parseBoolean(p.getProperty("showFollowers", "true"));
             showViewers = Boolean.parseBoolean(p.getProperty("showViewers", "true"));
             showChat = Boolean.parseBoolean(p.getProperty("showChat", "true"));
@@ -97,6 +103,9 @@ final class TwCfg {
             p.setProperty("token", token);
             p.setProperty("enabled", Boolean.toString(enabled));
             p.setProperty("showStats", Boolean.toString(showStats));
+            p.setProperty("hudScale", Double.toString(hudScale));
+            p.setProperty("subFx", Boolean.toString(subFx));
+            p.setProperty("goalFx", Boolean.toString(goalFx));
             p.setProperty("showFollowers", Boolean.toString(showFollowers));
             p.setProperty("showViewers", Boolean.toString(showViewers));
             p.setProperty("showChat", Boolean.toString(showChat));

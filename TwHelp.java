@@ -256,6 +256,14 @@ final class TwHelp {
                             TwFx.follow("TestFollower");
                             return 1;
                         }))
+                        .then(ClientCommandManager.literal("goal").executes(ctx -> {
+                            TwFx.goal("GOAL REACHED!", "5K followers!", 5000);
+                            return 1;
+                        }))
+                        .then(ClientCommandManager.literal("sub").executes(ctx -> {
+                            TwFx.sub("NEW SUB!", "TestSubscriber");
+                            return 1;
+                        }))
                         .then(ClientCommandManager.literal("raid").executes(ctx -> {
                             TwFx.raid("TestStreamer", 250);
                             return 1;

@@ -23,6 +23,8 @@ final class YtCfg {
     static boolean showChat = true;
     static boolean chatInMc = false;
     static boolean subAlert = true;
+    static boolean subFx = true;
+    static boolean memberFx = true;
     static double chatPoll = 15;
     static boolean autoSlow = true;
     static long usedUnits = 0;
@@ -54,6 +56,8 @@ final class YtCfg {
             showChat = Boolean.parseBoolean(p.getProperty("showChat", "true"));
             chatInMc = Boolean.parseBoolean(p.getProperty("chatInMc", "false"));
             subAlert = Boolean.parseBoolean(p.getProperty("subAlert", "true"));
+            subFx = Boolean.parseBoolean(p.getProperty("subFx", "true"));
+            memberFx = Boolean.parseBoolean(p.getProperty("memberFx", "true"));
             chatPoll = Double.parseDouble(p.getProperty("chatPoll", "15"));
             statsRefresh = Double.parseDouble(p.getProperty("statsRefresh", "30"));
             autoSlow = Boolean.parseBoolean(p.getProperty("autoSlow", "true"));
@@ -75,6 +79,8 @@ final class YtCfg {
             p.setProperty("showChat", Boolean.toString(showChat));
             p.setProperty("chatInMc", Boolean.toString(chatInMc));
             p.setProperty("subAlert", Boolean.toString(subAlert));
+            p.setProperty("subFx", Boolean.toString(subFx));
+            p.setProperty("memberFx", Boolean.toString(memberFx));
             p.setProperty("chatPoll", Double.toString(chatPoll));
             p.setProperty("statsRefresh", Double.toString(statsRefresh));
             p.setProperty("autoSlow", Boolean.toString(autoSlow));

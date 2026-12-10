@@ -29,6 +29,7 @@ final class YtApi {
     static volatile boolean subsHidden;
     static volatile String status = "off";
     static final ConcurrentLinkedQueue<Long> NEW_SUBS = new ConcurrentLinkedQueue<>();
+    static final ConcurrentLinkedQueue<String> NEW_MEMBERS = new ConcurrentLinkedQueue<>();
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static Thread thread;
@@ -382,13 +383,14 @@ final class YtApi {
             if (!kw.isEmpty() && low.contains(kw)) hl = true;
         }
         if (sc != null) hl = true;
+        if (type.equals("newSponsorEvent") && YtCfg.memberFx) NEW_MEMBERS.add(name);
         final TwChat.Msg msg = new TwChat.Msg(name, YtCfg.RED, text, System.currentTimeMillis(), badge, hl, true);
         TwChat.addExternal(msg);
         mirror(msg);
     }
 
     static void mirror(TwChat.Msg m) {
-        if (!YtCfg.chatInMc) return;
+        if (!YtCfg.chatInMc || Stealth.on) return;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             if (mc.player != null) {

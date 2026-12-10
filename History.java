@@ -198,17 +198,39 @@ final class History {
     private static String goalDoneDay = "";
 
     /** Called about once per second: announces when today's profit goal is reached. */
+    private static String msDay = "";
+    private static int msDone;
+
     static void checkGoal(Minecraft mc) {
         if (Cfg.goal <= 0 || mc.player == null) return;
         String today = LocalDate.now().toString();
+        double profit = net(startOfToday());
+        int pct = (int) (profit * 100 / Cfg.goal);
+        int[] marks = {25, 50, 75};
+        if (!msDay.equals(today)) {
+            // first look today: remember where you are, no pop-ups for what was already reached
+            msDay = today;
+            msDone = pct >= 75 ? 3 : pct >= 50 ? 2 : pct >= 25 ? 1 : 0;
+        } else if (Cfg.goalMilestones && !goalDoneDay.equals(today)) {
+            for (int i = msDone; i < marks.length; i++) {
+                if (pct >= marks[i]) {
+                    msDone = i + 1;
+                    TwFx.milestone(marks[i] + "% OF DAILY GOAL", PayFx.fmt(Math.max(0, Cfg.goal - profit)) + " to go");
+                }
+            }
+        }
         if (goalDoneDay.equals(today)) return;
-        if (net(startOfToday()) >= Cfg.goal) {
+        if (profit >= Cfg.goal) {
             goalDoneDay = today;
-            PayFx.say(mc, "DAILY GOAL REACHED! Profit today: " + PayFx.fmtSigned(net(startOfToday())));
-            mc.gui.setTimes(5, 70, 20);
-            mc.gui.setTitle(net.minecraft.network.chat.Component.literal("GOAL REACHED!").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x66FF99)));
-            mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("Daily profit " + PayFx.fmt(Cfg.goal)).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD166)));
-            if (Cfg.sounds) mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F));
+            PayFx.say(mc, "DAILY GOAL REACHED! Profit today: " + PayFx.fmtSigned(profit));
+            if (Cfg.goalEffect) {
+                TwFx.dailyGoal("Profit today: " + PayFx.fmtSigned(profit));
+            } else {
+                mc.gui.setTimes(5, 70, 20);
+                mc.gui.setTitle(net.minecraft.network.chat.Component.literal("GOAL REACHED!").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x66FF99)));
+                mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("Daily profit " + PayFx.fmt(Cfg.goal)).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD166)));
+                if (Cfg.sounds) mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F));
+            }
         }
     }
 
@@ -219,9 +241,23 @@ final class History {
         double f = Math.max(0, Math.min(1, n / Cfg.goal));
         int W = mc.getWindow().getGuiScaledWidth();
         int w = 120, x = HudPos.x(HudPos.GOAL, (W - w) / 2), y = HudPos.y(HudPos.GOAL, 26);
+        long now = System.currentTimeMillis();
+        if (f >= 1) {
+            int ga = 60 + (int) (60 * Math.abs(Math.sin(now / 250.0)));
+            g.fill(x - 3, y - 3, x + w + 3, y + 9, (ga << 24) | 0x3DDC84);
+        }
         g.fill(x - 1, y - 1, x + w + 1, y + 7, 0xFF000000);
         g.fill(x, y, x + w, y + 6, 0xFF2A2A3A);
-        g.fill(x, y, x + (int) (w * f), y + 6, f >= 1 ? 0xFF3DDC84 : 0xFFFFD166);
+        int fillW = (int) (w * f);
+        g.fill(x, y, x + fillW, y + 6, f >= 1 ? 0xFF3DDC84 : 0xFFFFD166);
+        // a light streak runs over the filled part
+        if (fillW > 6) {
+            int sx = x + (int) ((now / 12) % (fillW + 20)) - 10;
+            int a0 = Math.max(x, sx), a1 = Math.min(x + fillW, sx + 8);
+            if (a1 > a0) g.fill(a0, y, a1, y + 6, 0x60FFFFFF);
+        }
+        // marks at 25 / 50 / 75 %
+        for (int m = 1; m <= 3; m++) g.fill(x + w * m / 4, y, x + w * m / 4 + 1, y + 6, 0x80000000);
         String s = "Goal " + PayFx.fmtSigned(n) + " / " + PayFx.fmt(Cfg.goal);
         Ui.htext(g, mc.font, s, x + (w - Ui.hw(mc.font, s)) / 2, y + 9, 0xFFFFFFFF);
     }

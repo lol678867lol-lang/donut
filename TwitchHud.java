@@ -92,6 +92,31 @@ public final class TwitchHud {
         mc.player.displayClientMessage(Component.literal("[Twitch] " + title + " " + sub), false);
     }
 
+    private static double lastGoal = -1;
+    private static boolean goalDone, goalArmed;
+
+    /** Plays the goal effect once when the follower count reaches the goal (not at start-up when you are already above it). */
+    private static void goalCheck() {
+        long f = TwApi.followers;
+        double goal = TwCfg.followGoal;
+        if (!TwCfg.enabled || goal <= 0 || f < 0) return;
+        if (goal != lastGoal) {
+            lastGoal = goal;
+            goalDone = f >= goal;
+            goalArmed = !goalDone;
+            return;
+        }
+        if (f >= goal) {
+            if (!goalDone) {
+                goalDone = true;
+                if (goalArmed && TwCfg.goalFx) TwFx.goal("GOAL REACHED!", num(f) + " followers!", f);
+            }
+        } else {
+            goalDone = false;
+            goalArmed = true;
+        }
+    }
+
     private static void subAlert(Minecraft mc, long total) {
         if (mc.player == null) return;
         mc.gui.setTimes(5, 60, 15);
@@ -195,8 +220,37 @@ public final class TwitchHud {
         return w;
     }
 
+    /** Text size of the stats block and the chat (menu: HUD text size). */
+    static float scale() {
+        return (float) Math.max(0.5, Math.min(6.0, TwCfg.hudScale / 100.0));
+    }
+
     static int chatWidth(Minecraft mc) {
-        return Math.min(300, mc.getWindow().getGuiScaledWidth() / 3);
+        return Math.min(300, (int) (mc.getWindow().getGuiScaledWidth() / 3 / scale()));
+    }
+
+    static void drawStatsScaled(GuiGraphics g, Minecraft mc, int x, int y, boolean preview) {
+        float s = scale();
+        if (s == 1.0F) {
+            drawStats(g, mc, x, y, preview);
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().scale(s, s);
+        drawStats(g, mc, Math.round(x / s), Math.round(y / s), preview);
+        g.pose().popMatrix();
+    }
+
+    static void drawChatScaled(GuiGraphics g, Minecraft mc, int x, int y, boolean preview) {
+        float s = scale();
+        if (s == 1.0F) {
+            drawChat(g, mc, x, y, preview);
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().scale(s, s);
+        drawChat(g, mc, Math.round(x / s), Math.round(y / s), preview);
+        g.pose().popMatrix();
     }
 
     /** Draws the chat block. preview = sample lines when the chat is empty. */
@@ -235,11 +289,12 @@ public final class TwitchHud {
     }
 
     private static void hud(GuiGraphics g, Minecraft mc) {
+        if (Stealth.on) return;
         if (mc.screen instanceof TwLayoutScreen) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
-        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false))) drawStats(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
-        if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat)) drawChat(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
-        if (TwCfg.enabled) TwFx.hud(g, mc);
+        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
+        if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat)) drawChatScaled(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
+        TwFx.hud(g, mc);
     }
 
     static void reconnect() {
@@ -258,18 +313,29 @@ public final class TwitchHud {
                 "key.twitchhud.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> Safe.run(() -> {
             while (open.consumeClick()) {
-                if (mc.screen == null && mc.player != null) mc.setScreen(new TwMenuScreen());
+                if (!Stealth.on && mc.screen == null && mc.player != null) mc.setScreen(new TwMenuScreen());
+            }
+            if (Stealth.on) {
+                TwApi.NEW_FOLLOWS.clear();
+                TwChat.EVENTS.clear();
+                YtApi.NEW_SUBS.clear();
+                YtApi.NEW_MEMBERS.clear();
+                return;
             }
             TwBot.tick();
             TwFx.tick(mc);
+            goalCheck();
             String nf;
             while ((nf = TwApi.NEW_FOLLOWS.poll()) != null) {
                 TwBot.onFollow(nf);
                 if (TwCfg.followAlert) TwFx.follow(nf);
             }
+            String mem;
+            while ((mem = YtApi.NEW_MEMBERS.poll()) != null) TwFx.ytMember(mem);
             Long ns;
             while ((ns = YtApi.NEW_SUBS.poll()) != null) {
-                if (YtCfg.subAlert) subAlert(mc, ns);
+                if (YtCfg.subFx) TwFx.ytSub(ns);
+                else if (YtCfg.subAlert) subAlert(mc, ns);
             }
             String[] ev;
             while ((ev = TwChat.EVENTS.poll()) != null) {
@@ -283,6 +349,8 @@ public final class TwitchHud {
                     } catch (NumberFormatException ignored) {
                     }
                     TwFx.raid(ev[1].split(" ", 2)[0], vc);
+                } else if (TwCfg.subFx && (ev[0].equals("NEW SUB!") || ev[0].equals("RESUB!") || ev[0].equals("GIFT SUB!") || ev[0].equals("GIFT SUBS!"))) {
+                    TwFx.sub(ev[0], ev[1]);
                 } else if (TwCfg.eventAlerts) {
                     alert(mc, ev[0], ev[1], 1.0F);
                 }

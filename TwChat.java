@@ -146,7 +146,7 @@ final class TwChat {
             int[] pal = {0xFFFF6A6A, 0xFF66FF99, 0xFF4DEEEA, 0xFFFFD166, 0xFFB06CFF, 0xFFFFAA44};
             color = pal[Math.abs(name.hashCode()) % pal.length];
         }
-        TwBot.onChat(name, text);
+        if (!Stealth.on) TwBot.onChat(name, text);
         String bits = tag(tags, "bits");
         if (!bits.isEmpty() && TwCfg.eventAlerts) EVENTS.add(new String[]{"BITS!", (name.isEmpty() ? "?" : name) + " cheered " + bits});
         if (TwCfg.hideCommands && text.startsWith("!")) return;
@@ -162,12 +162,12 @@ final class TwChat {
             if (!kw.isEmpty() && low.contains(kw)) hl = true;
         }
         final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl, false);
-        if (hl && TwCfg.hlSound) {
+        if (hl && TwCfg.hlSound && !Stealth.on) {
             Minecraft mm = Minecraft.getInstance();
             mm.execute(() -> mm.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F)));
         }
         add(m);
-        if (TwCfg.chatInMc) {
+        if (TwCfg.chatInMc && !Stealth.on) {
             Minecraft mc = Minecraft.getInstance();
             mc.execute(() -> {
                 if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Twitch] ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xB06CFF))
@@ -178,7 +178,7 @@ final class TwChat {
 
     /** Subs, resubs, gift subs and raids (USERNOTICE lines). */
     private static void notice(String line) {
-        if (!(TwCfg.eventAlerts || TwCfg.raidFx || TwBot.enabled) || !line.startsWith("@")) return;
+        if (!(TwCfg.eventAlerts || TwCfg.raidFx || TwCfg.subFx || TwBot.enabled) || !line.startsWith("@")) return;
         int sp = line.indexOf(' ');
         if (sp < 0) return;
         String tags = line.substring(1, sp);

@@ -75,6 +75,7 @@ final class Guard {
 
     /** A /pay that goes out counts as an expense. */
     private static void record(String cmd) {
+        if (Stealth.on) return;
         String[] p = cmd.trim().split("\\s+");
         if (p.length < 3 || !p[0].equalsIgnoreCase("pay")) return;
         double a = PayFx.parseAmount(p[2]);
@@ -98,6 +99,7 @@ final class Guard {
     }
 
     private static boolean check(String cmd) {
+        if (Stealth.on) return true;
         if (!Cfg.payWarn) return true;
         if (bypass) {
             bypass = false;
@@ -178,6 +180,7 @@ final class Guard {
 
     /** Klick in einem Container-Fenster. false = Klick wird blockiert. */
     static boolean allowClick(Screen screen, double mx, double my) {
+        if (Stealth.on) return true;
         if (!Cfg.ahConfirm) return true;
         if (!(screen instanceof AbstractContainerScreen<?> acs)) return true;
         if (!screen.getTitle().getString().toLowerCase(Locale.ROOT).contains(Cfg.ahTitle.toLowerCase(Locale.ROOT))) return true;

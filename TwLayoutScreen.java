@@ -32,12 +32,14 @@ public class TwLayoutScreen extends Screen {
     private int statsH() { return TwitchHud.statsLines(true); }
 
     private boolean overStats(double mx, double my) {
-        return mx >= sx() - 2 && mx < sx() + 110 && my >= sy() - 2 && my < sy() + statsH() * 10 + 2;
+        float sc = TwitchHud.scale();
+        return mx >= sx() - 2 && mx < sx() + (int) (110 * sc) && my >= sy() - 2 && my < sy() + (int) (statsH() * 10 * sc) + 2;
     }
 
     private boolean overChat(double mx, double my) {
         int w = TwitchHud.chatWidth(Minecraft.getInstance());
-        return mx >= cx() - 2 && mx < cx() + w && my >= cy() - 2 && my < cy() + (int) TwCfg.chatLines * 10 + 2;
+        float sc = TwitchHud.scale();
+        return mx >= cx() - 2 && mx < cx() + (int) (w * sc) && my >= cy() - 2 && my < cy() + (int) (TwCfg.chatLines * 10 * sc) + 2;
     }
 
     @Override
@@ -71,11 +73,11 @@ public class TwLayoutScreen extends Screen {
             }
         }
         Minecraft mc = Minecraft.getInstance();
-        if (selected == 0 || grabbed == 0) g.fill(sx() - 4, sy() - 4, sx() + 112, sy() + statsH() * 10 + 4, grabbed == 0 ? 0x80FFD166 : 0x609146FF);
-        TwitchHud.drawStats(g, mc, sx(), sy(), true);
+        if (selected == 0 || grabbed == 0) g.fill(sx() - 4, sy() - 4, sx() + (int) (112 * TwitchHud.scale()), sy() + (int) (statsH() * 10 * TwitchHud.scale()) + 4, grabbed == 0 ? 0x80FFD166 : 0x609146FF);
+        TwitchHud.drawStatsScaled(g, mc, sx(), sy(), true);
         int cw = TwitchHud.chatWidth(mc);
-        if (selected == 1 || grabbed == 1) g.fill(cx() - 4, cy() - 4, cx() + cw + 2, cy() + 34, grabbed == 1 ? 0x80FFD166 : 0x609146FF);
-        TwitchHud.drawChat(g, mc, cx(), cy(), true);
+        if (selected == 1 || grabbed == 1) g.fill(cx() - 4, cy() - 4, cx() + (int) (cw * TwitchHud.scale()) + 2, cy() + (int) (34 * TwitchHud.scale()), grabbed == 1 ? 0x80FFD166 : 0x609146FF);
+        TwitchHud.drawChatScaled(g, mc, cx(), cy(), true);
 
         String t = grabbed >= 0 ? "Move the mouse, then click to drop it here"
                 : "Click the stats block or the chat to pick it up   |   arrow keys nudge   |   ESC: done";

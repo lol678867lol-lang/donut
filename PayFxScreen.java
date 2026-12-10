@@ -144,13 +144,17 @@ public class PayFxScreen extends Screen {
         rows.add(header("Warnings"));
         rows.add(toggle("Pay warning", () -> Cfg.payWarn, v -> Cfg.payWarn = v));
         rows.add(stepper("  above", AMOUNTS, () -> Cfg.payLimit, v -> Cfg.payLimit = v, PayFx::fmt));
+        rows.add(action("  type your own amount", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Pay warning above", () -> Cfg.payLimit, v -> Cfg.payLimit = v, PayFx::fmt))));
         rows.add(toggle("AH confirmation", () -> Cfg.ahConfirm, v -> Cfg.ahConfirm = v));
         rows.add(stepper("  above", AMOUNTS, () -> Cfg.ahLimit, v -> Cfg.ahLimit = v, PayFx::fmt));
+        rows.add(action("  type your own amount", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "AH confirmation above", () -> Cfg.ahLimit, v -> Cfg.ahLimit = v, PayFx::fmt))));
         rows.add(header("Auction"));
         rows.add(toggle("Show auction", () -> Cfg.auctionShow, v -> Cfg.auctionShow = v));
         rows.add(stepper("Item distance", DISTS, () -> Cfg.auctionDist, v -> Cfg.auctionDist = v, d -> d + " blocks"));
         rows.add(stepper("Duration (0 = no limit)", MINUTES, () -> Cfg.auctionMinutes, v -> Cfg.auctionMinutes = v, d -> d == 0 ? "no limit" : (int) (double) d + " min"));
+        rows.add(action("  type your own duration (minutes)", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Auction duration in minutes (0 = no limit)", () -> Cfg.auctionMinutes, v -> Cfg.auctionMinutes = v, d -> d == 0 ? "no limit" : (long) d + " min"))));
         rows.add(stepper("Minimum bid", MINBID, () -> Cfg.auctionMin, v -> Cfg.auctionMin = v, d -> d == 0 ? "none" : PayFx.fmt(d)));
+        rows.add(action("  type your own minimum bid", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Auction minimum bid", () -> Cfg.auctionMin, v -> Cfg.auctionMin = v, d -> d == 0 ? "none" : PayFx.fmt(d)))));
         rows.add(toggle("Announce leader in chat", () -> Cfg.auctionSay, v -> Cfg.auctionSay = v));
         rows.add(stepper("Anti-sniping (extend on late bid)", SNIPE, () -> Cfg.auctionSnipe, v -> Cfg.auctionSnipe = v, d -> d == 0 ? "off" : (int) (double) d + " s"));
         rows.add(header("Profit & statistics"));
@@ -158,6 +162,11 @@ public class PayFxScreen extends Screen {
         rows.add(stepper("Tax on sent payments (/pay)", TAX, () -> Cfg.payTaxPercent, v -> Cfg.payTaxPercent = v, d -> d + "%"));
         rows.add(toggle("Show session profit on screen", () -> Cfg.profitHud, v -> Cfg.profitHud = v));
         rows.add(stepper("Daily profit goal (bar on screen)", GOALS, () -> Cfg.goal, v -> Cfg.goal = v, d -> d == 0 ? "off" : PayFx.fmt(d)));
+        rows.add(toggle("Big effect when the daily goal is reached", () -> Cfg.goalEffect, v -> Cfg.goalEffect = v));
+        rows.add(toggle("Pop-ups at 25 / 50 / 75 % of the goal", () -> Cfg.goalMilestones, v -> Cfg.goalMilestones = v));
+        rows.add(action("Test: daily goal effect", "play", () -> TwFx.dailyGoal("Profit today: +" + PayFx.fmt(Cfg.goal > 0 ? Cfg.goal : 10_000_000))));
+        rows.add(action("Test: 50 % pop-up", "play", () -> TwFx.milestone("50% OF DAILY GOAL", "5M to go")));
+        rows.add(action("  type your own daily goal", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Daily profit goal", () -> Cfg.goal, v -> Cfg.goal = v, d -> d == 0 ? "off" : PayFx.fmt(d)))));
         rows.add(new Row("Pay list on screen (last 5)") {
             String value() {
                 return switch (Cfg.payListMode) {

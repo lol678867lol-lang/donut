@@ -22,6 +22,7 @@ public class TwMenuScreen extends Screen {
     private static final double[] FADE = {0, 10, 20, 30, 60, 120};
     private static final double[] FGOAL = {0, 100, 500, 1000, 2500, 5000, 10000, 50000};
     private static final double[] BOTMIN = {0, 5, 10, 15, 20, 30, 45, 60, 120};
+    private static final double[] SIZES = {100, 125, 150, 175, 200, 250, 300, 400, 500};
     private static final double[] YTPOLL = {10, 15, 20, 30, 60};
     private static final double[] YTSTATS = {15, 30, 60, 120};
     private static final double[] REFRESH = {1, 2, 5, 10, 15, 30, 60, 120};
@@ -94,6 +95,7 @@ public class TwMenuScreen extends Screen {
             YtApi.restart();
         }));
         rows.add(header("Show on screen"));
+        rows.add(stepper("HUD text size (stats + chat)", SIZES, () -> TwCfg.hudScale, v -> TwCfg.hudScale = v, " %"));
         rows.add(toggle("Stats block (live / viewers / followers)", () -> TwCfg.showStats, v -> TwCfg.showStats = v));
         rows.add(toggle("Show viewers", () -> TwCfg.showViewers, v -> TwCfg.showViewers = v));
         rows.add(toggle("Show followers", () -> TwCfg.showFollowers, v -> TwCfg.showFollowers = v));
@@ -102,12 +104,17 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Show stream uptime", () -> TwCfg.showUptime, v -> TwCfg.showUptime = v));
         rows.add(toggle("Show peak viewers", () -> TwCfg.showPeak, v -> TwCfg.showPeak = v));
         rows.add(stepper("Follower goal (bar, 0 = off)", FGOAL, () -> TwCfg.followGoal, v -> TwCfg.followGoal = v, ""));
+        rows.add(action("  type your own follower goal", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Follower goal", () -> TwCfg.followGoal, v -> TwCfg.followGoal = v, d -> d == 0 ? "off" : TwitchHud.num((long) d)))));
+        rows.add(toggle("Effect when the follower goal is reached", () -> TwCfg.goalFx, v -> TwCfg.goalFx = v));
+        rows.add(action("Test: goal reached effect", "play", () -> TwFx.goal("GOAL REACHED!", "5K followers!", 5000)));
         rows.add(toggle("List of latest followers", () -> TwCfg.showFollowerList, v -> TwCfg.showFollowerList = v));
         rows.add(toggle("Alert + sound on new follower", () -> TwCfg.followAlert, v -> TwCfg.followAlert = v));
         rows.add(toggle("Alerts for subs, gifts, raids, bits", () -> TwCfg.eventAlerts, v -> TwCfg.eventAlerts = v));
         rows.add(toggle("Raid effect (flames, bars, thunder)", () -> TwCfg.raidFx, v -> TwCfg.raidFx = v));
         rows.add(action("Test: new follower effect", "play", () -> TwFx.follow("TestFollower")));
         rows.add(action("Test: raid effect", "play", () -> TwFx.raid("TestStreamer", 250)));
+        rows.add(toggle("CRAZY effect on Twitch subs / resubs / gifts", () -> TwCfg.subFx, v -> TwCfg.subFx = v));
+        rows.add(action("Test: Twitch sub effect", "play", () -> TwFx.sub("NEW SUB!", "TestSubscriber")));
         rows.add(header("Chat filter"));
         rows.add(toggle("Show badges ([MOD] [VIP] [SUB])", () -> TwCfg.showBadges, v -> TwCfg.showBadges = v));
         rows.add(toggle("Sound when your name / keyword is written", () -> TwCfg.hlSound, v -> TwCfg.hlSound = v));
@@ -122,7 +129,11 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Show subscribers (under followers)", () -> YtCfg.showSubs, v -> YtCfg.showSubs = v));
         rows.add(toggle("YouTube chat (red)", () -> YtCfg.showChat, v -> YtCfg.showChat = v));
         rows.add(toggle("Also write YouTube chat into Minecraft chat", () -> YtCfg.chatInMc, v -> YtCfg.chatInMc = v));
-        rows.add(toggle("Alert on new subscriber", () -> YtCfg.subAlert, v -> YtCfg.subAlert = v));
+        rows.add(toggle("Toast + sound on new subscriber (like a follower)", () -> YtCfg.subFx, v -> YtCfg.subFx = v));
+        rows.add(action("Test: YouTube subscriber toast", "play", () -> TwFx.ytSub(12345)));
+        rows.add(toggle("CRAZY effect on new channel member (paid)", () -> YtCfg.memberFx, v -> YtCfg.memberFx = v));
+        rows.add(action("Test: YouTube member effect", "play", () -> TwFx.ytMember("TestMember")));
+        rows.add(toggle("Plain banner instead (when effect is off)", () -> YtCfg.subAlert, v -> YtCfg.subAlert = v));
         rows.add(stepper("Read YouTube chat every", YTPOLL, () -> YtCfg.chatPoll, v -> YtCfg.chatPoll = v, " s"));
         rows.add(stepper("Refresh YouTube viewers every", YTSTATS, () -> YtCfg.statsRefresh, v -> YtCfg.statsRefresh = v, " s"));
         rows.add(toggle("Slow down automatically below 30% quota", () -> YtCfg.autoSlow, v -> YtCfg.autoSlow = v));

@@ -162,6 +162,7 @@ public class PayFx implements ClientModInitializer {
     private static long lastAt;
 
     private static void onMessage(String text) {
+        if (Stealth.on) return;
         Minecraft mc = Minecraft.getInstance();
         // The same message can arrive twice (chat + action bar) - only count it once
         long now = System.currentTimeMillis();
@@ -488,6 +489,7 @@ public class PayFx implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
+        if (Stealth.on) return;
         if (welcomePending && mc.player != null && mc.level != null) welcome(mc);
         Auction.tick(mc);
         Extras.tick(mc);
@@ -856,6 +858,7 @@ public class PayFx implements ClientModInitializer {
     }
 
     private static void hud(GuiGraphics g, Minecraft mc) {
+        if (Stealth.on) return;
         Auction.hud(g, mc);
         History.hud(g, mc);
         History.payList(g, mc);
@@ -946,6 +949,9 @@ public class PayFx implements ClientModInitializer {
 
         TwitchHud.init(category);
 
+        KeyMapping stealth = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.payfx.stealth", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_APOSTROPHE /* the key labeled Ä on a German keyboard */, category));
+
         KeyMapping openStats = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.payfx.stats", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z /* the key labeled Y on a German keyboard */, category));
 
@@ -967,18 +973,21 @@ public class PayFx implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(mc -> Safe.run(() -> Shortcut.poll(mc)));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (stealth.consumeClick()) {
+                if (mc.screen == null) Stealth.toggle(mc);
+            }
             while (openStats.consumeClick()) {
-                if (mc.screen == null && mc.player != null) mc.setScreen(new HistoryScreen());
+                if (!Stealth.on && mc.screen == null && mc.player != null) mc.setScreen(new HistoryScreen());
             }
             while (openGui.consumeClick()) {
-                if (mc.screen == null && mc.player != null) mc.setScreen(new PayFxScreen());
+                if (!Stealth.on && mc.screen == null && mc.player != null) mc.setScreen(new PayFxScreen());
             }
             Safe.run(() -> tick(mc));
         });
 
         // Fenster: T-Shortcut im Chat, Klick-Rueckfrage im Auktionshaus
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-            Safe.run(() -> Shortcut.onScreen(client, screen));
+            if (!Stealth.on) Safe.run(() -> Shortcut.onScreen(client, screen));
             if (debug && screen instanceof AbstractContainerScreen<?>) {
                 say(client, "Window title: " + screen.getTitle().getString());
             }

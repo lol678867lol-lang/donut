@@ -2,5 +2,6 @@
   "key.payfx.gui": "Open PayFX menu",
   "key.twitchhud.menu": "Open TwitchHUD menu",
   "key.payfx.stats": "Open PayFX statistics",
+  "key.payfx.stealth": "Stealth (hide everything)",
   "key.category.payfx.main": "PayFX"
 }
