@@ -63,12 +63,16 @@ public final class TwitchHud {
         return YtCfg.enabled && (preview || !YtCfg.apiKey.isEmpty());
     }
 
+    static boolean kickShown(boolean preview) {
+        return KickCfg.enabled && (preview || !KickCfg.channel.isEmpty());
+    }
+
     static boolean viewersLine(boolean preview) {
         return (TwCfg.enabled && TwCfg.showViewers) || (ytShown(preview) && YtCfg.showViewers);
     }
 
     static int statsLines(boolean preview) {
-        return 1 + (viewersLine(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showFollowers ? 1 : 0) + (ytShown(preview) && YtCfg.showSubs ? 1 : 0) + (TwCfg.enabled && TwCfg.showChatters ? 1 : 0)
+        return 1 + (viewersLine(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showFollowers ? 1 : 0) + (ytShown(preview) && YtCfg.showSubs ? 1 : 0) + (kickShown(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showChatters ? 1 : 0)
                 + (TwCfg.enabled && TwCfg.showUptime ? 1 : 0) + (TwCfg.enabled && TwCfg.showPeak ? 1 : 0) + ((TwCfg.enabled && TwCfg.followGoal > 0) ? 1 : 0)
                 + (TwCfg.enabled && TwCfg.showFollowerList ? 1 + followerRows(preview) : 0);
     }
@@ -161,6 +165,11 @@ public final class TwitchHud {
         int w = Math.max(Math.max(Ui.hw(f, l1 + l1b), showCh ? Ui.hw(f, l4) : 0),
                 Math.max(viewersLine(preview) ? Ui.hw(f, l2 + l2b) : 0, (TwCfg.enabled && TwCfg.showFollowers) ? Ui.hw(f, l3) : 0));
         if (subsOn) w = Math.max(w, Ui.hw(f, l8));
+        boolean kick = kickShown(preview);
+        String lk = "Kick " + (preview || KickApi.live ? "LIVE" : "OFFLINE")
+                + (KickCfg.showViewers ? "  " + (preview ? "30" : num(KickApi.viewers)) + " viewers" : "")
+                + (KickCfg.showFollowers ? "  " + (preview ? "800" : num(KickApi.followers)) + " followers" : "");
+        if (kick) w = Math.max(w, Ui.hw(f, lk));
         if (TwCfg.enabled && TwCfg.showFollowerList) {
             w = Math.max(w, Ui.hw(f, "Latest followers"));
             for (String s : fl) w = Math.max(w, Ui.hw(f, s));
@@ -189,6 +198,10 @@ public final class TwitchHud {
         }
         if (subsOn) {
             Ui.htext(g, f, l8, x + 4, yy, 0xFFFF7A7A);
+            yy += 10;
+        }
+        if (kick) {
+            Ui.htext(g, f, lk, x + 4, yy, (preview || KickApi.live) ? KickCfg.GREEN : 0xFF9A9AB0);
             yy += 10;
         }
         if (showCh) {
@@ -276,14 +289,14 @@ public final class TwitchHud {
         }
         for (int i = 0; i < msgs.size(); i++) {
             g.fill(x - 2, y + i * 10 - (i == 0 ? 2 : 0), x, y + i * 10 + 10 + (i == msgs.size() - 1 ? 2 : 0),
-                    msgs.get(i).yt() ? YtCfg.RED : PURPLE);
+                    msgs.get(i).kick() ? KickCfg.GREEN : msgs.get(i).yt() ? YtCfg.RED : PURPLE);
         }
         for (int i = 0; i < msgs.size(); i++) {
             TwChat.Msg m = msgs.get(i);
             if (m.hl()) g.fill(x - 1, y + i * 10 - 1, x + w - 1, y + i * 10 + 9, 0x70FFD166);
             String name = (TwCfg.showBadges && !m.badge().isEmpty() ? m.badge() + " " : "") + m.name() + ": ";
             int nw = Ui.hw(f, name);
-            Ui.htext(g, f, name, x + 4, y + i * 10, m.yt() ? YtCfg.RED : 0xFFB06CFF);
+            Ui.htext(g, f, name, x + 4, y + i * 10, m.kick() ? KickCfg.GREEN : m.yt() ? YtCfg.RED : 0xFFB06CFF);
             Ui.htext(g, f, fit(f, m.text(), w - nw - 8), x + 4 + nw, y + i * 10, 0xFFFFFFFF);
         }
     }
@@ -292,8 +305,8 @@ public final class TwitchHud {
         if (Stealth.on) return;
         if (mc.screen instanceof TwLayoutScreen) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
-        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
-        if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat)) drawChatScaled(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
+        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false) || kickShown(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
+        if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat) || (KickCfg.enabled && KickCfg.showChat)) drawChatScaled(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
         TwFx.hud(g, mc);
     }
 
@@ -301,12 +314,14 @@ public final class TwitchHud {
         TwChat.restart();
         TwApi.restart();
         YtApi.restart();
+        KickApi.restart();
     }
 
     static void init(KeyMapping.Category category) {
         TwCfg.load();
         TwBot.load();
         YtCfg.load();
+        KickCfg.load();
         reconnect();
 
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -320,6 +335,8 @@ public final class TwitchHud {
                 TwChat.EVENTS.clear();
                 YtApi.NEW_SUBS.clear();
                 YtApi.NEW_MEMBERS.clear();
+                KickApi.NEW_FOLLOWS.clear();
+                KickApi.NEW_SUBS.clear();
                 return;
             }
             TwBot.tick();
@@ -330,6 +347,12 @@ public final class TwitchHud {
                 TwBot.onFollow(nf);
                 if (TwCfg.followAlert) TwFx.follow(nf);
             }
+            Long kf;
+            while ((kf = KickApi.NEW_FOLLOWS.poll()) != null) {
+                if (KickCfg.followFx) TwFx.kickFollow(kf);
+            }
+            String ks;
+            while ((ks = KickApi.NEW_SUBS.poll()) != null) TwFx.ytMember(ks);
             String mem;
             while ((mem = YtApi.NEW_MEMBERS.poll()) != null) TwFx.ytMember(mem);
             Long ns;
@@ -359,6 +382,7 @@ public final class TwitchHud {
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> TwHelp.register(dispatcher));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> YtHelp.register(dispatcher));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> KickHelp.register(dispatcher));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("twitchhud", "overlay"),

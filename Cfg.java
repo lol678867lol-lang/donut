@@ -33,6 +33,11 @@ final class Cfg {
     static java.util.LinkedHashSet<String> vips = new java.util.LinkedHashSet<>();     // payers who always get at least a medium effect
     static java.util.LinkedHashSet<String> ignored = new java.util.LinkedHashSet<>();  // payers that are not counted at all
     static boolean recordAlert = true;
+    static double modAt = 0;             // payment (or total) needed to become MOD, 0 = off
+    static boolean modTotal = true;      // true = everything the person paid you counts, false = one single payment
+    static boolean modAnnounce = true;   // show "X is now a MOD" on screen
+    static String modTitle = "MOD";
+    static java.util.LinkedHashSet<String> mods = new java.util.LinkedHashSet<>();
     static double goal = 0;              // daily profit goal (0 = off)
     static boolean goalEffect = true;    // big effect when the daily goal is reached
     static boolean goalMilestones = true; // pop-ups at 25 / 50 / 75 %
@@ -102,6 +107,11 @@ final class Cfg {
             goalEffect = Boolean.parseBoolean(p.getProperty("goalEffect", "true"));
             goalMilestones = Boolean.parseBoolean(p.getProperty("goalMilestones", "true"));
             recordAlert = Boolean.parseBoolean(p.getProperty("recordAlert", "true"));
+            modAt = Double.parseDouble(p.getProperty("modAt", "0"));
+            modTotal = Boolean.parseBoolean(p.getProperty("modTotal", "true"));
+            modAnnounce = Boolean.parseBoolean(p.getProperty("modAnnounce", "true"));
+            modTitle = p.getProperty("modTitle", "MOD").trim().isEmpty() ? "MOD" : p.getProperty("modTitle", "MOD").trim();
+            for (String v : p.getProperty("mods", "").split(",")) if (!v.isBlank()) mods.add(v.trim().toLowerCase());
             for (String v : p.getProperty("vips", "").split(",")) if (!v.isBlank()) vips.add(v.trim().toLowerCase());
             for (String v : p.getProperty("ignored", "").split(",")) if (!v.isBlank()) ignored.add(v.trim().toLowerCase());
             for (int i = 0; i < 4; i++) {
@@ -163,6 +173,11 @@ final class Cfg {
             p.setProperty("goalEffect", Boolean.toString(goalEffect));
             p.setProperty("goalMilestones", Boolean.toString(goalMilestones));
             p.setProperty("recordAlert", Boolean.toString(recordAlert));
+            p.setProperty("modAt", Double.toString(modAt));
+            p.setProperty("modTotal", Boolean.toString(modTotal));
+            p.setProperty("modAnnounce", Boolean.toString(modAnnounce));
+            p.setProperty("modTitle", modTitle);
+            p.setProperty("mods", String.join(",", mods));
             p.setProperty("vips", String.join(",", vips));
             p.setProperty("ignored", String.join(",", ignored));
             for (int i = 0; i < 4; i++) {

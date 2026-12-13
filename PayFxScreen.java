@@ -19,9 +19,10 @@ import java.util.function.DoubleFunction;
 
 /** Menu (C key): configure everything. Click = toggle or change a value (left of the value = lower, right = higher). Mouse wheel scrolls. */
 public class PayFxScreen extends Screen {
-    private static final int ROW = 18, W = 300, TOP = 36;
+    private static final int ROW = 18, W = 300, TOP = 50;
     private static final double[] AMOUNTS = {100e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6, 25e6, 50e6, 100e6, 250e6, 500e6, 1e9, 2e9, 5e9, 10e9};
     private static final double[] TAX = {0, 1, 2, 3, 4, 5, 7.5, 10, 12.5, 15, 20, 25, 30};
+    private static final double[] MODAT = {0, 1e6, 5e6, 10e6, 25e6, 50e6, 100e6, 250e6, 500e6, 1e9};
     private static final double[] GOALS = {0, 10e6, 50e6, 100e6, 250e6, 500e6, 1e9, 5e9, 10e9};
     private static final double[] INTENS = {0.25, 0.5, 1, 1.5, 2};
     private static final double[] COUNTS = {3, 5, 8, 10};
@@ -45,6 +46,52 @@ public class PayFxScreen extends Screen {
     private int x0;
     private EditBox ahBox, rxBox;
     private boolean rxOk = true;
+
+    private final List<Row> all = new ArrayList<>();
+    private EditBox searchBox;
+    private String query = "";
+
+    private void applyFilter() {
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        rows.clear();
+        if (q.isEmpty()) {
+            rows.addAll(all);
+        } else {
+            Row hd = null;
+            for (Row r : all) {
+                if (r.header()) {
+                    hd = r;
+                    continue;
+                }
+                if (r.label().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    if (hd != null) {
+                        rows.add(hd);
+                        hd = null;
+                    }
+                    rows.add(r);
+                }
+            }
+        }
+        scroll = 0;
+    }
+
+    private void initSearch(int bx, int by) {
+        if (all.isEmpty()) all.addAll(rows);
+        searchBox = new EditBox(font, bx, by, W, 14, Component.literal("Search"));
+        searchBox.setMaxLength(40);
+        searchBox.setValue(query);
+        searchBox.setResponder(v -> {
+            query = v;
+            applyFilter();
+        });
+        addWidget(searchBox);
+        applyFilter();
+    }
+
+    private void drawSearch(GuiGraphics g, int mx, int my, float delta) {
+        searchBox.render(g, mx, my, delta);
+        if (query.isEmpty() && !searchBox.isFocused()) Ui.text(g, font, "Search settings ...", searchBox.getX() + 4, searchBox.getY() + 3, 0xFF7A7A90);
+    }
 
     private Row header(String text) {
         return new Row(text) {
@@ -157,6 +204,13 @@ public class PayFxScreen extends Screen {
         rows.add(action("  type your own minimum bid", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Auction minimum bid", () -> Cfg.auctionMin, v -> Cfg.auctionMin = v, d -> d == 0 ? "none" : PayFx.fmt(d)))));
         rows.add(toggle("Announce leader in chat", () -> Cfg.auctionSay, v -> Cfg.auctionSay = v));
         rows.add(stepper("Anti-sniping (extend on late bid)", SNIPE, () -> Cfg.auctionSnipe, v -> Cfg.auctionSnipe = v, d -> d == 0 ? "off" : (int) (double) d + " s"));
+        rows.add(header("Rank for big payers (MOD)"));
+        rows.add(stepper("Whoever pays you this much becomes MOD", MODAT, () -> Cfg.modAt, v -> Cfg.modAt = v, d -> d == 0 ? "off" : PayFx.fmt(d)));
+        rows.add(action("  type your own amount", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Amount to become MOD", () -> Cfg.modAt, v -> Cfg.modAt = v, d -> d == 0 ? "off" : PayFx.fmt(d)))));
+        rows.add(toggle("Everything they paid you counts (OFF = one single payment)", () -> Cfg.modTotal, v -> Cfg.modTotal = v));
+        rows.add(toggle("Show \"X is now a MOD\" on screen", () -> Cfg.modAnnounce, v -> Cfg.modAnnounce = v));
+        rows.add(action("Test: new MOD announcement", "play", () -> Mods.announce(Minecraft.getInstance(), "TestPlayer")));
+        rows.add(action("Show the mod list in chat", "show", () -> PayFx.say(Minecraft.getInstance(), "Mods: " + (Cfg.mods.isEmpty() ? "(nobody yet)" : String.join(", ", Cfg.mods)))));
         rows.add(header("Profit & statistics"));
         rows.add(stepper("Tax on income (received)", TAX, () -> Cfg.taxPercent, v -> Cfg.taxPercent = v, d -> d + "%"));
         rows.add(stepper("Tax on sent payments (/pay)", TAX, () -> Cfg.payTaxPercent, v -> Cfg.payTaxPercent = v, d -> d + "%"));
@@ -223,6 +277,7 @@ public class PayFxScreen extends Screen {
     @Override
     protected void init() {
         x0 = (width - W) / 2;
+        initSearch(x0, 26);
         ahBox = new EditBox(font, x0, height - 64, W, 14, Component.literal("Auction house title"));
         ahBox.setMaxLength(60);
         ahBox.setValue(Cfg.ahTitle);
@@ -353,6 +408,7 @@ public class PayFxScreen extends Screen {
         Ui.text(g, font, "Auction house window title (part of the title, e.g. auction)", x0, height - 76, 0xFFB8B8C8);
         Ui.text(g, font, "Payment pattern (regex with name / num / suf)" + (rxOk ? "" : "  - INVALID"), x0, height - 50, rxOk ? 0xFFB8B8C8 : 0xFFFF6A6A);
         ahBox.render(g, mx, my, delta);
+        drawSearch(g, mx, my, delta);
         rxBox.render(g, mx, my, delta);
 
         String title = "P A Y F X";
@@ -362,8 +418,6 @@ public class PayFxScreen extends Screen {
             Ui.text(g, font, ch, tx, 10, accent(i * 0.5));
             tx += Ui.w(font, ch);
         }
-        String sub = "Payment effects, auctions & profit tracker";
-        Ui.text(g, font, sub, (width - Ui.w(font, sub)) / 2, 22, 0xFF7A7A90);
         String hint = "Click a row: switch / change value (left of value = lower, right = higher)   Wheel: scroll   C / ESC: close";
         Ui.text(g, font, hint, (width - Ui.w(font, hint)) / 2, height - 14, 0xFF7A7A90);
     }

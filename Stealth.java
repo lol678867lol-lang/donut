@@ -12,10 +12,13 @@ final class Stealth {
         on = !on;
         if (on) {
             TwFx.clear();
+            MoneyFx.clear();
             TwApi.NEW_FOLLOWS.clear();
             TwChat.EVENTS.clear();
             YtApi.NEW_SUBS.clear();
             YtApi.NEW_MEMBERS.clear();
+            KickApi.NEW_FOLLOWS.clear();
+            KickApi.NEW_SUBS.clear();
         } else {
             PayFx.say(mc, "Visible again.");
         }

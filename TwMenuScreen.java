@@ -2,6 +2,7 @@ package de.payfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -39,6 +40,52 @@ public class TwMenuScreen extends Screen {
 
     private final List<Row> rows = new ArrayList<>();
     private int x0, top;
+
+    private final List<Row> all = new ArrayList<>();
+    private EditBox searchBox;
+    private String query = "";
+
+    private void applyFilter() {
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        rows.clear();
+        if (q.isEmpty()) {
+            rows.addAll(all);
+        } else {
+            Row hd = null;
+            for (Row r : all) {
+                if (r.header()) {
+                    hd = r;
+                    continue;
+                }
+                if (r.label.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    if (hd != null) {
+                        rows.add(hd);
+                        hd = null;
+                    }
+                    rows.add(r);
+                }
+            }
+        }
+        scroll = 0;
+    }
+
+    private void initSearch(int bx, int by) {
+        if (all.isEmpty()) all.addAll(rows);
+        searchBox = new EditBox(font, bx, by, W, 14, Component.literal("Search"));
+        searchBox.setMaxLength(40);
+        searchBox.setValue(query);
+        searchBox.setResponder(v -> {
+            query = v;
+            applyFilter();
+        });
+        addWidget(searchBox);
+        applyFilter();
+    }
+
+    private void drawSearch(GuiGraphics g, int mx, int my, float delta) {
+        searchBox.render(g, mx, my, delta);
+        if (query.isEmpty() && !searchBox.isFocused()) Ui.text(g, font, "Search settings ...", searchBox.getX() + 4, searchBox.getY() + 3, 0xFF7A7A90);
+    }
 
     private Row header(String t, int accentColor) {
         return new Row(t) {
@@ -94,6 +141,10 @@ public class TwMenuScreen extends Screen {
             YtCfg.enabled = v;
             YtApi.restart();
         }));
+        rows.add(toggle("Kick ON / OFF", () -> KickCfg.enabled, v -> {
+            KickCfg.enabled = v;
+            KickApi.restart();
+        }));
         rows.add(header("Show on screen"));
         rows.add(stepper("HUD text size (stats + chat)", SIZES, () -> TwCfg.hudScale, v -> TwCfg.hudScale = v, " %"));
         rows.add(toggle("Stats block (live / viewers / followers)", () -> TwCfg.showStats, v -> TwCfg.showStats = v));
@@ -139,6 +190,16 @@ public class TwMenuScreen extends Screen {
         rows.add(toggle("Slow down automatically below 30% quota", () -> YtCfg.autoSlow, v -> YtCfg.autoSlow = v));
         rows.add(action("Test: YouTube chat message", "show", YtApi::test));
         rows.add(action("Reconnect YouTube", "go", YtApi::restart));
+        rows.add(header("Kick  (green)", KickCfg.GREEN));
+        rows.add(toggle("Show Kick viewers", () -> KickCfg.showViewers, v -> KickCfg.showViewers = v));
+        rows.add(toggle("Show Kick followers", () -> KickCfg.showFollowers, v -> KickCfg.showFollowers = v));
+        rows.add(toggle("Kick chat (green)", () -> KickCfg.showChat, v -> KickCfg.showChat = v));
+        rows.add(toggle("Also write Kick chat into Minecraft chat", () -> KickCfg.chatInMc, v -> KickCfg.chatInMc = v));
+        rows.add(toggle("Toast + sound on new Kick follower", () -> KickCfg.followFx, v -> KickCfg.followFx = v));
+        rows.add(action("Test: Kick follower toast", "play", () -> TwFx.kickFollow(1234)));
+        rows.add(toggle("Crazy effect on Kick subs", () -> KickCfg.subFx, v -> KickCfg.subFx = v));
+        rows.add(action("Test: Kick chat message", "show", KickApi::test));
+        rows.add(action("Reconnect Kick  (channel: /kick channel <name>)", "go", KickApi::restart));
         rows.add(header("Chat bot  (writes into your Twitch chat)"));
         rows.add(toggle("Bot ON / OFF  (needs permission user:write:chat)", () -> TwBot.enabled, v -> TwBot.enabled = v));
         rows.add(stepper("Timed message every (0 = off, only while live)", BOTMIN, () -> TwBot.timerMin, v -> TwBot.setTimer((int) v), " min"));
@@ -158,11 +219,16 @@ public class TwMenuScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        initSearch((width - W) / 2, 24);
+    }
+
+    @Override
     public boolean isPauseScreen() { return false; }
 
     private double scroll;
 
-    private int viewTop() { return 34; }
+    private int viewTop() { return 48; }
     private int viewBottom() { return height - 20; }
     private int contentHeight() { return rows.size() * ROW + 88; }
     private double maxScroll() { return Math.max(0, contentHeight() + 10 - (viewBottom() - viewTop())); }
@@ -190,6 +256,7 @@ public class TwMenuScreen extends Screen {
         Ui.text(g, font, title, (width - Ui.w(font, title)) / 2, 10, TwitchHud.PURPLE);
         g.fill(x0 - 5, top - 5, x0 + W + 5, vb + 3, 0x609146FF);
         g.fill(x0 - 4, top - 4, x0 + W + 4, vb + 2, 0xE00C0C16);
+        drawSearch(g, mx, my, delta);
         int y = top + (int) scroll;
         for (Row r : rows) {
             if (y >= top && y + ROW - 1 <= vb) {
@@ -215,6 +282,7 @@ public class TwMenuScreen extends Screen {
         line(g, "YouTube: " + YtApi.status, x0, y + 48, 0xFFFF9A9A);
         line(g, "YouTube quota left today (estimate): " + YtApi.quotaLeftPct() + "%"
                 + (YtApi.slowExtraSec() > 0 ? "  -> chat every " + (int) (YtCfg.chatPoll + YtApi.slowExtraSec()) + " s" : ""), x0, y + 60, 0xFFB8B8C8);
+        line(g, "Kick: " + KickApi.status + "  |  chat: " + KickApi.chatStatus, x0, y + 84, 0xFFB8FF9A);
         line(g, "Help: /twitch tutorial   /twitch help   /youtube tutorial", x0, y + 72, 0xFF7A7A90);
 
         // scrollbar
@@ -240,6 +308,7 @@ public class TwMenuScreen extends Screen {
                 TwCfg.save();
                 TwBot.save();
                 YtCfg.save();
+                KickCfg.save();
                 return true;
             }
         }
@@ -255,6 +324,7 @@ public class TwMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (getFocused() instanceof EditBox) return super.keyPressed(event);
         int k = event.key();
         if (k == GLFW.GLFW_KEY_J) {
             onClose();

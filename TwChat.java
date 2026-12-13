@@ -17,7 +17,11 @@ import java.util.List;
 final class TwChat {
     private TwChat() {}
 
-    record Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt) {}
+    record Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt, boolean kick) {
+        Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt) {
+            this(name, color, text, ts, badge, hl, yt, false);
+        }
+    }
 
     /** Events from the chat (subs, raids, bits): {title, subtitle}. */
     static final java.util.concurrent.ConcurrentLinkedQueue<String[]> EVENTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -35,7 +39,7 @@ final class TwChat {
         List<Msg> out = new ArrayList<>();
         for (int i = MSGS.size() - 1; i >= 0 && out.size() < n; i--) {
             Msg m = MSGS.get(i);
-            if (m.yt() ? (YtCfg.enabled && YtCfg.showChat) : (TwCfg.enabled && TwCfg.showChat)) out.add(0, m);
+            if (m.kick() ? (KickCfg.enabled && KickCfg.showChat) : m.yt() ? (YtCfg.enabled && YtCfg.showChat) : (TwCfg.enabled && TwCfg.showChat)) out.add(0, m);
         }
         return out;
     }

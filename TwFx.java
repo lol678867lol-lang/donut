@@ -84,6 +84,12 @@ final class TwFx {
         if (PENDING.size() > 8) PENDING.poll();
     }
 
+    /** New Kick follower: green toast with the new total. */
+    static void kickFollow(long total) {
+        PENDING.add(new Fx(8, "NEW KICK FOLLOWER", "Now " + TwitchHud.num(total) + " followers", total));
+        if (PENDING.size() > 8) PENDING.poll();
+    }
+
     /** New YouTube channel member (paid): the crazy red storm. */
     static void ytMember(String who) {
         PENDING.add(new Fx(3, "NEW MEMBER", who + " joined as a member!", 0));
@@ -118,6 +124,10 @@ final class TwFx {
                 sound(mc, cur.kind() == 5 ? SoundEvents.TOTEM_USE : SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F);
                 mc.player.displayClientMessage(Component.literal("[Goal] ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD166))
                         .append(Component.literal(cur.title() + " " + cur.name())), false);
+            } else if (cur.kind() == 8) {
+                sound(mc, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.2F);
+                mc.player.displayClientMessage(Component.literal("[Kick] ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x53FC18))
+                        .append(Component.literal("New follower! " + cur.name())), false);
             } else if (cur.kind() == 4) {
                 sound(mc, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F);
                 mc.player.displayClientMessage(Component.literal("[YouTube] ").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFF4D4D))
@@ -263,16 +273,17 @@ final class TwFx {
         int y = (int) (-h - 4 + (h + 4 + 12) * p);
         boolean yt = f.kind() == 4;
         boolean ms = f.kind() == 6;
-        int main = ms ? 0xFF3DDC84 : yt ? 0xFFFF2D2D : 0xFF9146FF;
-        int accent = ms ? 0xFFFFD166 : yt ? 0xFFFF6A6A : 0xFFFF6AA8;
+        boolean kk = f.kind() == 8;
+        int main = kk ? 0xFF53FC18 : ms ? 0xFF3DDC84 : yt ? 0xFFFF2D2D : 0xFF9146FF;
+        int accent = kk ? 0xFFB6FF8A : ms ? 0xFFFFD166 : yt ? 0xFFFF6A6A : 0xFFFF6AA8;
         int glow = 40 + (int) (Math.abs(Math.sin(age * 0.2)) * 60);
         g.fill(x - 3, y - 3, x + w + 3, y + h + 3, (glow << 24) | (main & 0xFFFFFF));
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, main);
-        g.fill(x, y, x + w, y + h, ms ? 0xF20A2814 : yt ? 0xF2280A0A : 0xF2140A28);
+        g.fill(x, y, x + w, y + h, kk ? 0xF2102808 : ms ? 0xF20A2814 : yt ? 0xF2280A0A : 0xF2140A28);
         g.fill(x, y, x + 3, y + h, accent);
         int beat = (age % 20) < 4 ? 3 : 2;
         drawHeart(g, x + 10 + (3 - beat) * 2, y + 10 + (3 - beat), beat, accent);
-        Ui.htext(g, mc.font, f.title(), x + 34, y + 6, ms ? 0xFFC8FFD8 : yt ? 0xFFFFC0C0 : 0xFFD2B0FF);
+        Ui.htext(g, mc.font, f.title(), x + 34, y + 6, kk ? 0xFFD8FFC0 : ms ? 0xFFC8FFD8 : yt ? 0xFFFFC0C0 : 0xFFD2B0FF);
         Ui.htext(g, mc.font, f.name(), x + 34, y + 18, 0xFFFFFFFF);
         // time bar
         int bw = (int) (w * (1.0F - (float) age / FOLLOW_TICKS));

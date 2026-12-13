@@ -214,6 +214,7 @@ public class PayFx implements ClientModInitializer {
         boolean newRecord = Cfg.recordAlert && big != null && a > big.amount() && History.incomeCount() >= 3;
         if (Cfg.countPay) History.add(who, a, true);
         Auction.pay(who, a);
+        Mods.check(mc, who, a);
         if (Cfg.effects) trigger(mc, who, a);
         if (newRecord) say(mc, "NEW RECORD! " + who + " paid " + fmt(a) + " - your biggest payment so far (before: " + fmt(big.amount()) + ").");
     }
@@ -293,9 +294,10 @@ public class PayFx implements ClientModInitializer {
         payer = who;
         amount = a;
         sound(mc, t == Tier.SMALL ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.PLAYER_LEVELUP, 1.0F);
+        MoneyFx.start(t.ordinal(), t.ticks, a, who);
         mc.gui.setTimes(5, Math.min(60, t.ticks / 2), 15);
         if (t != Tier.SMALL) {
-            mc.gui.setSubtitle(Component.literal((Cfg.vips.contains(who.toLowerCase(Locale.ROOT)) ? "VIP " : "") + who + " paid you " + fmt(a)).withStyle(Style.EMPTY.withColor(0xFFE066)));
+            mc.gui.setSubtitle(Component.literal((Mods.isMod(who) ? "[" + Cfg.modTitle + "] " : Cfg.vips.contains(who.toLowerCase(Locale.ROOT)) ? "VIP " : "") + who + " paid you " + fmt(a)).withStyle(Style.EMPTY.withColor(0xFFE066)));
             mc.gui.setTitle(Component.literal(titleOf(t)).withStyle(Style.EMPTY.withColor(colorOf(t))));
         } else {
             // Action bar text is easily overwritten by the server, so also write it to the chat
@@ -501,11 +503,13 @@ public class PayFx implements ClientModInitializer {
         age++;
         if (age > tier.ticks) {
             tier = Tier.NONE;
+            MoneyFx.end();
             Object[] next = QUEUE.poll();
             if (next != null) trigger(mc, (String) next[0], (Double) next[1]);
             return;
         }
         LocalPlayer p = mc.player;
+        MoneyFx.tick(mc, tier.ordinal(), age, tier.ticks);
         if (tier.ordinal() >= Tier.LARGE.ordinal()) {
             double ang = age * 0.45;
             for (int k = 0; k < 2; k++) {
@@ -864,6 +868,7 @@ public class PayFx implements ClientModInitializer {
         History.payList(g, mc);
         History.goalHud(g, mc);
         TextHud.render(g, mc);
+        MoneyFx.hud(g, mc);
         banner(g, mc);
         if (tier == Tier.NONE || tier == Tier.SMALL || !Cfg.flash) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
@@ -1091,6 +1096,24 @@ public class PayFx implements ClientModInitializer {
                         Cfg.goal = a;
                         Cfg.save();
                         ctx.getSource().sendFeedback(Component.literal(a == 0 ? "Daily goal off." : "Daily profit goal: " + fmt(a)));
+                        return 1;
+                    })))
+                .then(nameList("mod", Cfg.mods, "Mod list"))
+                .then(ClientCommandManager.literal("modat")
+                    .then(ClientCommandManager.argument("amount", StringArgumentType.word()).executes(ctx -> {
+                        String raw = StringArgumentType.getString(ctx, "amount");
+                        double a = raw.equalsIgnoreCase("off") ? 0 : parseAmount(raw);
+                        if (a < 0) return 0;
+                        Cfg.modAt = a;
+                        Cfg.save();
+                        ctx.getSource().sendFeedback(Component.literal(a == 0 ? "Mod rank off." : "Whoever pays you " + fmt(a) + (Cfg.modTotal ? " in total" : " at once") + " becomes " + Cfg.modTitle + "."));
+                        return 1;
+                    })))
+                .then(ClientCommandManager.literal("modtitle")
+                    .then(ClientCommandManager.argument("word", StringArgumentType.word()).executes(ctx -> {
+                        Cfg.modTitle = StringArgumentType.getString(ctx, "word").toUpperCase(Locale.ROOT);
+                        Cfg.save();
+                        ctx.getSource().sendFeedback(Component.literal("Rank name: " + Cfg.modTitle));
                         return 1;
                     })))
                 .then(nameList("vip", Cfg.vips, "VIP list"))

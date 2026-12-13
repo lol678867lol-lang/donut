@@ -43,7 +43,7 @@ public class SetupScreen extends Screen {
         boolean hov = mx >= x && mx < x + bw && my >= y && my < y + bh;
         g.fill(x, y, x + bw, y + bh, 0xFF000000 | (color & 0xFFFFFF));
         g.fill(x + 1, y + 1, x + bw - 1, y + bh - 1, hov ? 0xFF262638 : 0xFF181826);
-        Ui.text(g, font, label, x + (bw - Ui.w(font, label)) / 2, y + (bh - 8) / 2, hov ? 0xFFFFFFFF : color);
+        Ui.text(g, font, label, x + (bw - Ui.w(font, label)) / 2, y + (bh - 8) / 2, hov ? 0xFFFFFFFF : (0xFF000000 | (color & 0xFFFFFF)));
         hits.add(new Hit(x, y, bw, bh, r));
     }
 

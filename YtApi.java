@@ -263,7 +263,7 @@ final class YtApi {
         }
         long n = Long.parseLong(st.get("subscriberCount").getAsString());
         if (lastSubs >= 0 && n > lastSubs) NEW_SUBS.add(n);
-        lastSubs = n;
+        lastSubs = Math.max(lastSubs, n);
         subs = n;
     }
 
@@ -298,7 +298,7 @@ final class YtApi {
             pageToken = "";
             firstPoll = true;
             live = true;
-            viewers = d.has("concurrentViewers") ? Long.parseLong(d.get("concurrentViewers").getAsString()) : -1;
+            viewers = d.has("concurrentViewers") ? Long.parseLong(d.get("concurrentViewers").getAsString()) : 0;
             status = chatId.isEmpty() ? "live (chat is off for this stream)" : "live - chat connected";
             return;
         }
@@ -316,7 +316,7 @@ final class YtApi {
             endLive();
             return;
         }
-        viewers = d.has("concurrentViewers") ? Long.parseLong(d.get("concurrentViewers").getAsString()) : -1;
+        viewers = d.has("concurrentViewers") ? Long.parseLong(d.get("concurrentViewers").getAsString()) : 0;
     }
 
     private static void endLive() {

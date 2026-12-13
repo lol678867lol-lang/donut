@@ -276,7 +276,7 @@ final class History {
             Entry e = LIST.get(i);
             if (e.name().startsWith("Auction: ")) continue;
             if (e.income() ? mode.equals("sent") : mode.equals("received")) continue;
-            String s = (e.income() ? "+" : "-") + PayFx.fmt(e.amount()) + "  " + e.name();
+            String s = (e.income() ? "+" : "-") + PayFx.fmt(e.amount()) + "  " + (e.income() && Mods.isMod(e.name()) ? "[" + Cfg.modTitle + "] " : "") + e.name();
             Ui.htext(g, mc.font, s, right ? W - Ui.hw(mc.font, s) - 6 : lx, y, e.income() ? 0xFF66FF99 : 0xFFFF6A6A);
             y += 10;
             shown++;
