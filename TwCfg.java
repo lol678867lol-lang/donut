@@ -19,6 +19,11 @@ final class TwCfg {
     static boolean enabled = true;
     static boolean showStats = true;
     static double hudScale = 100;
+    /** Stream mode: YouTube and Kick are hidden (chat, numbers, effects) so only Twitch shows on the stream. */
+    static boolean streamMode = false;
+    static boolean msgDots = true;
+    /** Switch stream mode on by itself when Twitch goes live. */
+    static boolean autoStream = true;
     static boolean subFx = true;
     static boolean goalFx = true;
     static boolean showFollowers = true;
@@ -64,6 +69,9 @@ final class TwCfg {
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
             showStats = Boolean.parseBoolean(p.getProperty("showStats", "true"));
             hudScale = Double.parseDouble(p.getProperty("hudScale", "100"));
+            streamMode = Boolean.parseBoolean(p.getProperty("streamMode", "false"));
+            msgDots = Boolean.parseBoolean(p.getProperty("msgDots", "true"));
+            autoStream = Boolean.parseBoolean(p.getProperty("autoStream", "true"));
             subFx = Boolean.parseBoolean(p.getProperty("subFx", "true"));
             goalFx = Boolean.parseBoolean(p.getProperty("goalFx", "true"));
             showFollowers = Boolean.parseBoolean(p.getProperty("showFollowers", "true"));
@@ -104,6 +112,9 @@ final class TwCfg {
             p.setProperty("enabled", Boolean.toString(enabled));
             p.setProperty("showStats", Boolean.toString(showStats));
             p.setProperty("hudScale", Double.toString(hudScale));
+            p.setProperty("streamMode", Boolean.toString(streamMode));
+            p.setProperty("msgDots", Boolean.toString(msgDots));
+            p.setProperty("autoStream", Boolean.toString(autoStream));
             p.setProperty("subFx", Boolean.toString(subFx));
             p.setProperty("goalFx", Boolean.toString(goalFx));
             p.setProperty("showFollowers", Boolean.toString(showFollowers));

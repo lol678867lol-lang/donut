@@ -60,19 +60,42 @@ public final class TwitchHud {
     }
 
     static boolean ytShown(boolean preview) {
-        return YtCfg.enabled && (preview || !YtCfg.apiKey.isEmpty());
+        return !TwCfg.streamMode && YtCfg.enabled && (preview || !YtCfg.apiKey.isEmpty());
     }
 
     static boolean kickShown(boolean preview) {
-        return KickCfg.enabled && (preview || !KickCfg.channel.isEmpty());
+        return !TwCfg.streamMode && KickCfg.enabled && (preview || !KickCfg.channel.isEmpty());
+    }
+
+    /** Neutral lines for stream mode: only numbers, no platform names. */
+    static boolean subsLine(boolean preview) {
+        return YtCfg.enabled && YtCfg.showSubs && (preview || !YtCfg.apiKey.isEmpty());
+    }
+
+    static boolean kickFLine(boolean preview) {
+        return TwCfg.streamMode && KickCfg.enabled && KickCfg.showFollowers && (preview || !KickCfg.channel.isEmpty());
+    }
+
+    private static boolean extraViewers(boolean preview) {
+        return (YtCfg.enabled && YtCfg.showViewers && (preview || !YtCfg.apiKey.isEmpty()))
+                || (KickCfg.enabled && KickCfg.showViewers && (preview || !KickCfg.channel.isEmpty()));
+    }
+
+    /** Viewers of all platforms added up (Twitch + YouTube + Kick). */
+    static long totalViewers() {
+        long t = 0;
+        if (TwCfg.enabled && TwCfg.showViewers) t += Math.max(0, viewersShown());
+        if (YtCfg.enabled && YtCfg.showViewers && YtApi.live) t += Math.max(0, YtApi.viewers);
+        if (KickCfg.enabled && KickCfg.showViewers && KickApi.live) t += Math.max(0, KickApi.viewers);
+        return t;
     }
 
     static boolean viewersLine(boolean preview) {
-        return (TwCfg.enabled && TwCfg.showViewers) || (ytShown(preview) && YtCfg.showViewers);
+        return (TwCfg.enabled && TwCfg.showViewers) || (ytShown(preview) && YtCfg.showViewers) || (TwCfg.streamMode && extraViewers(preview));
     }
 
     static int statsLines(boolean preview) {
-        return 1 + (viewersLine(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showFollowers ? 1 : 0) + (ytShown(preview) && YtCfg.showSubs ? 1 : 0) + (kickShown(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showChatters ? 1 : 0)
+        return 1 + (viewersLine(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showFollowers ? 1 : 0) + (subsLine(preview) ? 1 : 0) + (kickFLine(preview) ? 1 : 0) + (kickShown(preview) ? 1 : 0) + (TwCfg.enabled && TwCfg.showChatters ? 1 : 0)
                 + (TwCfg.enabled && TwCfg.showUptime ? 1 : 0) + (TwCfg.enabled && TwCfg.showPeak ? 1 : 0) + ((TwCfg.enabled && TwCfg.followGoal > 0) ? 1 : 0)
                 + (TwCfg.enabled && TwCfg.showFollowerList ? 1 + followerRows(preview) : 0);
     }
@@ -145,7 +168,10 @@ public final class TwitchHud {
         String l2 = vTw ? "Viewers: " + (preview ? "123" : num(viewersShown())) : "Viewers";
         String l2b = vYt ? "  |  YT " + (preview ? "45" : num(YtApi.viewers)) : "";
         String l1b = yt ? (TwCfg.enabled ? "  |  YT " : "YT ") + (preview || YtApi.live ? "LIVE" : "OFFLINE") : "";
-        boolean subsOn = yt && YtCfg.showSubs;
+        if (TwCfg.streamMode && viewersLine(preview)) l2 = "Viewers: " + (preview ? "198" : num(totalViewers()));
+        boolean subsOn = subsLine(preview);
+        boolean kickF = kickFLine(preview);
+        String lkf = "Followers 2: " + (preview ? "800" : num(KickApi.followers));
         String l8 = "Subscribers: " + (preview ? "1.2K" : YtApi.subsHidden ? "hidden" : num(YtApi.subs));
         String l4 = "Chatters: " + (preview ? "87" : num(TwApi.chatters));
         boolean showCh = (TwCfg.enabled && TwCfg.showChatters);
@@ -165,6 +191,7 @@ public final class TwitchHud {
         int w = Math.max(Math.max(Ui.hw(f, l1 + l1b), showCh ? Ui.hw(f, l4) : 0),
                 Math.max(viewersLine(preview) ? Ui.hw(f, l2 + l2b) : 0, (TwCfg.enabled && TwCfg.showFollowers) ? Ui.hw(f, l3) : 0));
         if (subsOn) w = Math.max(w, Ui.hw(f, l8));
+        if (kickF) w = Math.max(w, Ui.hw(f, lkf));
         boolean kick = kickShown(preview);
         String lk = "Kick " + (preview || KickApi.live ? "LIVE" : "OFFLINE")
                 + (KickCfg.showViewers ? "  " + (preview ? "30" : num(KickApi.viewers)) + " viewers" : "")
@@ -198,6 +225,10 @@ public final class TwitchHud {
         }
         if (subsOn) {
             Ui.htext(g, f, l8, x + 4, yy, 0xFFFF7A7A);
+            yy += 10;
+        }
+        if (kickF) {
+            Ui.htext(g, f, lkf, x + 4, yy, 0xFFFFFFFF);
             yy += 10;
         }
         if (kick) {
@@ -305,9 +336,61 @@ public final class TwitchHud {
         if (Stealth.on) return;
         if (mc.screen instanceof TwLayoutScreen) return;
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
-        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false) || kickShown(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
+        if (TwCfg.showStats && (TwCfg.enabled || ytShown(false) || kickShown(false) || subsLine(false) || kickFLine(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
         if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat) || (KickCfg.enabled && KickCfg.showChat)) drawChatScaled(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
         TwFx.hud(g, mc);
+        if (TwCfg.streamMode && TwCfg.msgDots) drawDots(g, W);
+    }
+
+    private static void dot(GuiGraphics g, int cx, int cy, int rgb, double a) {
+        int r = 4;
+        int pulse = (int) (Math.abs(Math.sin(System.currentTimeMillis() / 220.0)) * 40);
+        int al = (int) (Math.max(0, Math.min(1, a)) * (215 + pulse * 0.9));
+        for (int dy = -r; dy <= r; dy++) {
+            int hw = (int) Math.round(Math.sqrt(r * r - dy * dy));
+            g.fill(cx - hw, cy + dy, cx + hw + 1, cy + dy + 1, (Math.min(255, al) << 24) | rgb);
+        }
+    }
+
+    /** Stream mode: a small dot in the top right corner shows that a chat message arrived on YouTube (red) or Kick (green). */
+    private static void drawDots(GuiGraphics g, int W) {
+        long now = System.currentTimeMillis();
+        int x = W - 10;
+        long ya = now - YtApi.lastMsg, ka = now - KickApi.lastMsg;
+        if (YtCfg.enabled && ya >= 0 && ya < 5000) {
+            dot(g, x, 8, 0xFF3B3B, (5000 - ya) / 1500.0);
+            x -= 12;
+        }
+        if (KickCfg.enabled && ka >= 0 && ka < 5000) dot(g, x, 8, 0x53FC18, (5000 - ka) / 1500.0);
+    }
+
+    private static boolean prevLive, prevMode, autoOn;
+    private static long offlineSince;
+
+    /** Stream mode starts by itself when Twitch goes live. It ends by itself only after Twitch was offline for 3 minutes. */
+    private static void autoStream(Minecraft mc) {
+        if (TwCfg.autoStream && TwCfg.enabled) {
+            boolean l = TwApi.live;
+            long now = System.currentTimeMillis();
+            if (l && !prevLive && !TwCfg.streamMode) {
+                TwCfg.streamMode = true;
+                autoOn = true;
+                TwCfg.save();
+                if (mc.player != null) PayFx.say(mc, "Stream mode ON (Twitch is live): YouTube/Kick chat and alerts are hidden.");
+            }
+            if (l) offlineSince = 0;
+            else if (prevLive) offlineSince = now;
+            if (!l && autoOn && TwCfg.streamMode && offlineSince > 0 && now - offlineSince > 180_000L) {
+                TwCfg.streamMode = false;
+                autoOn = false;
+                TwCfg.save();
+                if (mc.player != null) PayFx.say(mc, "Stream mode OFF (Twitch has been offline for 3 minutes).");
+            }
+            prevLive = l;
+        }
+        if (TwCfg.streamMode && !prevMode) TwChat.purgeOthers();
+        if (!TwCfg.streamMode) autoOn = false;
+        prevMode = TwCfg.streamMode;
     }
 
     static void reconnect() {
@@ -330,6 +413,7 @@ public final class TwitchHud {
             while (open.consumeClick()) {
                 if (!Stealth.on && mc.screen == null && mc.player != null) mc.setScreen(new TwMenuScreen());
             }
+            autoStream(mc);
             if (Stealth.on) {
                 TwApi.NEW_FOLLOWS.clear();
                 TwChat.EVENTS.clear();
@@ -349,14 +433,19 @@ public final class TwitchHud {
             }
             Long kf;
             while ((kf = KickApi.NEW_FOLLOWS.poll()) != null) {
-                if (KickCfg.followFx) TwFx.kickFollow(kf);
+                if (KickCfg.followFx && !TwCfg.streamMode) TwFx.kickFollow(kf);
             }
             String ks;
-            while ((ks = KickApi.NEW_SUBS.poll()) != null) TwFx.ytMember(ks);
+            while ((ks = KickApi.NEW_SUBS.poll()) != null) {
+                if (!TwCfg.streamMode) TwFx.ytMember(ks);
+            }
             String mem;
-            while ((mem = YtApi.NEW_MEMBERS.poll()) != null) TwFx.ytMember(mem);
+            while ((mem = YtApi.NEW_MEMBERS.poll()) != null) {
+                if (!TwCfg.streamMode) TwFx.ytMember(mem);
+            }
             Long ns;
             while ((ns = YtApi.NEW_SUBS.poll()) != null) {
+                if (TwCfg.streamMode) continue;
                 if (YtCfg.subFx) TwFx.ytSub(ns);
                 else if (YtCfg.subAlert) subAlert(mc, ns);
             }

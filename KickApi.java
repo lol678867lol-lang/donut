@@ -28,6 +28,7 @@ final class KickApi {
 
     static volatile boolean live;
     static volatile long viewers = -1;
+    static volatile long lastMsg;
     static volatile long followers = -1;
     static volatile long subs = -1;
     static volatile String status = "off";
@@ -253,6 +254,20 @@ final class KickApi {
             }
             case "pusher:ping" -> w.sendText("{\"event\":\"pusher:pong\",\"data\":{}}", true);
             case "App\\Events\\ChatMessageEvent" -> chatMsg(inner(o));
+            case "App\\Events\\MessageDeletedEvent" -> {
+                JsonObject d = inner(o);
+                if (d != null) {
+                    String mid = d.has("message") && d.get("message").isJsonObject() && d.getAsJsonObject("message").has("id")
+                            ? d.getAsJsonObject("message").get("id").getAsString() : d.has("id") ? d.get("id").getAsString() : "";
+                    TwChat.removeId("kick:" + mid);
+                }
+            }
+            case "App\\Events\\UserBannedEvent" -> {
+                JsonObject d = inner(o);
+                if (d != null && d.has("user") && d.get("user").isJsonObject() && d.getAsJsonObject("user").has("username")) {
+                    TwChat.removeUser(d.getAsJsonObject("user").get("username").getAsString(), 2);
+                }
+            }
             case "App\\Events\\SubscriptionEvent" -> {
                 JsonObject d = inner(o);
                 if (d != null && d.has("username")) {
@@ -294,13 +309,14 @@ final class KickApi {
                 }
             }
         }
-        TwChat.Msg m = new TwChat.Msg(name, color, text, System.currentTimeMillis(), badge, false, false, true);
+        TwChat.Msg m = new TwChat.Msg(name, color, text, System.currentTimeMillis(), badge, false, false, true, "kick:" + (d.has("id") ? d.get("id").getAsString() : ""));
+        lastMsg = System.currentTimeMillis();
         TwChat.addExternal(m);
         mirror(m);
     }
 
     static void mirror(TwChat.Msg m) {
-        if (!KickCfg.chatInMc || Stealth.on) return;
+        if (!KickCfg.chatInMc || Stealth.on || TwCfg.streamMode) return;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             if (mc.player != null) {
@@ -313,6 +329,7 @@ final class KickApi {
 
     static void test() {
         TwChat.Msg m = new TwChat.Msg("TestViewer", KickCfg.GREEN, "Hello from Kick!", System.currentTimeMillis(), "", false, false, true);
+        lastMsg = System.currentTimeMillis();
         TwChat.addExternal(m);
         mirror(m);
     }

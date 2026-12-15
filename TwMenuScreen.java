@@ -131,6 +131,14 @@ public class TwMenuScreen extends Screen {
 
     public TwMenuScreen() {
         super(Component.literal("TwitchHUD"));
+        rows.add(header("Stream mode"));
+        rows.add(toggle("STREAM MODE: no YT/Kick chat or alerts, only numbers", () -> TwCfg.streamMode, v -> TwCfg.streamMode = v));
+        rows.add(toggle("Switch on automatically when Twitch goes live", () -> TwCfg.autoStream, v -> TwCfg.autoStream = v));
+        rows.add(toggle("Corner dot when a message arrives (red YouTube, green Kick)", () -> TwCfg.msgDots, v -> TwCfg.msgDots = v));
+        rows.add(action("Test: show both dots", "show", () -> {
+            YtApi.lastMsg = System.currentTimeMillis();
+            KickApi.lastMsg = System.currentTimeMillis();
+        }));
         rows.add(header("Platforms  (OFF = hidden and not connected)"));
         rows.add(toggle("Twitch ON / OFF", () -> TwCfg.enabled, v -> {
             TwCfg.enabled = v;

@@ -25,6 +25,7 @@ final class YtApi {
 
     static volatile boolean live;
     static volatile long viewers = -1;
+    static volatile long lastMsg;
     static volatile long subs = -1;
     static volatile boolean subsHidden;
     static volatile String status = "off";
@@ -362,6 +363,15 @@ final class YtApi {
         JsonObject sn = obj(m, "snippet");
         JsonObject au = obj(m, "authorDetails");
         String type = str(sn, "type");
+        if (type.equals("messageDeletedEvent")) {
+            TwChat.removeId("yt:" + str(obj(sn, "messageDeletedDetails"), "deletedMessageId"));
+            return;
+        }
+        if (type.equals("userBannedEvent")) {
+            JsonObject bd = obj(obj(sn, "userBannedDetails"), "bannedUserDetails");
+            TwChat.removeUser(str(bd, "displayName"), 1);
+            return;
+        }
         if (!(type.equals("textMessageEvent") || type.equals("superChatEvent") || type.equals("superStickerEvent")
                 || type.equals("newSponsorEvent") || type.equals("memberMilestoneChatEvent"))) return;
         String text = str(sn, "displayMessage");
@@ -384,13 +394,14 @@ final class YtApi {
         }
         if (sc != null) hl = true;
         if (type.equals("newSponsorEvent") && YtCfg.memberFx) NEW_MEMBERS.add(name);
-        final TwChat.Msg msg = new TwChat.Msg(name, YtCfg.RED, text, System.currentTimeMillis(), badge, hl, true);
+        final TwChat.Msg msg = new TwChat.Msg(name, YtCfg.RED, text, System.currentTimeMillis(), badge, hl, true, false, "yt:" + str(m, "id"));
+        lastMsg = System.currentTimeMillis();
         TwChat.addExternal(msg);
         mirror(msg);
     }
 
     static void mirror(TwChat.Msg m) {
-        if (!YtCfg.chatInMc || Stealth.on) return;
+        if (!YtCfg.chatInMc || Stealth.on || TwCfg.streamMode) return;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             if (mc.player != null) {
@@ -403,6 +414,7 @@ final class YtApi {
 
     static void test() {
         TwChat.Msg m = new TwChat.Msg("TestViewer", YtCfg.RED, "Hello from YouTube!", System.currentTimeMillis(), "", false, true);
+        lastMsg = System.currentTimeMillis();
         TwChat.addExternal(m);
         mirror(m);
     }

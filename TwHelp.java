@@ -222,7 +222,19 @@ final class TwHelp {
 
     // ------------------------------------------------------------------ registration
 
+    private static int setStream(FabricClientCommandSource s, boolean on) {
+        TwCfg.streamMode = on;
+        TwCfg.save();
+        s.sendFeedback(Component.literal(on ? "STREAM MODE ON: YouTube and Kick are hidden, only Twitch shows."
+                : "Stream mode OFF: YouTube and Kick are visible again."));
+        return 1;
+    }
+
     static void register(CommandDispatcher<FabricClientCommandSource> d) {
+        d.register(ClientCommandManager.literal("streammode")
+                .then(ClientCommandManager.literal("on").executes(ctx -> setStream(ctx.getSource(), true)))
+                .then(ClientCommandManager.literal("off").executes(ctx -> setStream(ctx.getSource(), false)))
+                .executes(ctx -> setStream(ctx.getSource(), !TwCfg.streamMode)));
         LiteralArgumentBuilder<FabricClientCommandSource> help = ClientCommandManager.literal("help")
                 .executes(ctx -> help(ctx.getSource(), ""));
         for (String sec : SECTIONS) {

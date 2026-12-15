@@ -17,10 +17,31 @@ import java.util.List;
 final class TwChat {
     private TwChat() {}
 
-    record Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt, boolean kick) {
-        Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt) {
-            this(name, color, text, ts, badge, hl, yt, false);
+    record Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt, boolean kick, String id) {
+        Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt, boolean kick) {
+            this(name, color, text, ts, badge, hl, yt, kick, "");
         }
+
+        Msg(String name, int color, String text, long ts, String badge, boolean hl, boolean yt) {
+            this(name, color, text, ts, badge, hl, yt, false, "");
+        }
+    }
+
+    // ---- messages deleted by a moderator (Twitch CLEARMSG / CLEARCHAT, YouTube, Kick) disappear here too
+
+    static synchronized void removeId(String id) {
+        if (id == null || id.isEmpty()) return;
+        MSGS.removeIf(m -> id.equals(m.id()));
+    }
+
+    /** Removes all messages of one user on one platform: 0 = Twitch, 1 = YouTube, 2 = Kick. */
+    static synchronized void removeUser(String name, int platform) {
+        if (name == null || name.isEmpty()) return;
+        MSGS.removeIf(m -> m.name().equalsIgnoreCase(name) && (m.kick() ? 2 : m.yt() ? 1 : 0) == platform);
+    }
+
+    static synchronized void clearPlatform(int platform) {
+        MSGS.removeIf(m -> (m.kick() ? 2 : m.yt() ? 1 : 0) == platform);
     }
 
     /** Events from the chat (subs, raids, bits): {title, subtitle}. */
@@ -39,13 +60,20 @@ final class TwChat {
         List<Msg> out = new ArrayList<>();
         for (int i = MSGS.size() - 1; i >= 0 && out.size() < n; i--) {
             Msg m = MSGS.get(i);
+            if (TwCfg.streamMode && (m.yt() || m.kick())) continue;
             if (m.kick() ? (KickCfg.enabled && KickCfg.showChat) : m.yt() ? (YtCfg.enabled && YtCfg.showChat) : (TwCfg.enabled && TwCfg.showChat)) out.add(0, m);
         }
         return out;
     }
 
     static void addExternal(Msg m) {
+        if (TwCfg.streamMode) return;   // dropped for good: they must not show up when stream mode ends
         add(m);
+    }
+
+    /** Deletes all YouTube and Kick messages (when stream mode starts). */
+    static synchronized void purgeOthers() {
+        MSGS.removeIf(m -> m.yt() || m.kick());
     }
 
     private static synchronized void add(Msg m) {
@@ -95,6 +123,10 @@ final class TwChat {
                         status = "connected to #" + channel;
                     } else if (line.contains(" USERNOTICE #")) {
                         notice(line);
+                    } else if (line.contains(" CLEARMSG #")) {
+                        removeId(tag(line.startsWith("@") ? line.substring(1, Math.max(1, line.indexOf(' '))) : "", "target-msg-id"));
+                    } else if (line.contains(" CLEARCHAT #")) {
+                        clearChatLine(line);
                     } else if (line.contains(" PRIVMSG #")) {
                         handle(line);
                     }
@@ -112,6 +144,17 @@ final class TwChat {
             } catch (InterruptedException e) {
                 break;
             }
+        }
+    }
+
+    /** Ban or timeout removes that user's messages, a plain CLEARCHAT clears the whole chat. */
+    private static void clearChatLine(String line) {
+        int cc = line.indexOf(" CLEARCHAT #");
+        int colon = cc < 0 ? -1 : line.indexOf(" :", cc);
+        if (colon < 0) {
+            clearPlatform(0);
+        } else {
+            removeUser(line.substring(colon + 2).trim(), 0);
         }
     }
 
@@ -165,7 +208,7 @@ final class TwChat {
             kw = kw.trim().toLowerCase();
             if (!kw.isEmpty() && low.contains(kw)) hl = true;
         }
-        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl, false);
+        final Msg m = new Msg(name.isEmpty() ? "?" : name, color, text, System.currentTimeMillis(), badge, hl, false, false, tag(tags, "id"));
         if (hl && TwCfg.hlSound && !Stealth.on) {
             Minecraft mm = Minecraft.getInstance();
             mm.execute(() -> mm.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F)));
