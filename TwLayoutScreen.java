@@ -36,6 +36,16 @@ public class TwLayoutScreen extends Screen {
         return mx >= sx() - 2 && mx < sx() + (int) (110 * sc) && my >= sy() - 2 && my < sy() + (int) (statsH() * 10 * sc) + 2;
     }
 
+    private int wx(int i) { return (int) (Widgets.x[i] * width); }
+    private int wy(int i) { return (int) (Widgets.y[i] * height); }
+
+    private boolean overWidget(int i, double mx, double my) {
+        if (!Widgets.visible(i, true)) return false;
+        float sc = TwitchHud.scale();
+        int w = (int) (Widgets.width(font, i, true) * sc);
+        return mx >= wx(i) - 2 && mx < wx(i) + w && my >= wy(i) - 2 && my < wy(i) + (int) (Widgets.H * sc);
+    }
+
     private boolean overChat(double mx, double my) {
         int w = TwitchHud.chatWidth(Minecraft.getInstance());
         float sc = TwitchHud.scale();
@@ -64,7 +74,10 @@ public class TwLayoutScreen extends Screen {
         if (grabbed >= 0) {
             double fx = Math.max(0, Math.min(0.9, (mx - dx) / (double) width));
             double fy = Math.max(0, Math.min(maxY(), (my - dy) / (double) height));
-            if (grabbed == 0) {
+            if (grabbed >= 10) {
+                Widgets.x[grabbed - 10] = fx;
+                Widgets.y[grabbed - 10] = fy;
+            } else if (grabbed == 0) {
                 TwCfg.statsX = fx;
                 TwCfg.statsY = fy;
             } else {
@@ -79,8 +92,24 @@ public class TwLayoutScreen extends Screen {
         if (selected == 1 || grabbed == 1) g.fill(cx() - 4, cy() - 4, cx() + (int) (cw * TwitchHud.scale()) + 2, cy() + (int) (34 * TwitchHud.scale()), grabbed == 1 ? 0x80FFD166 : 0x609146FF);
         TwitchHud.drawChatScaled(g, mc, cx(), cy(), true);
 
+        float wsc = TwitchHud.scale();
+        for (int i = 0; i < Widgets.N; i++) {
+            if (!Widgets.visible(i, true)) continue;
+            int px = wx(i), py = wy(i);
+            int w = (int) (Widgets.width(font, i, true) * wsc);
+            if (selected == 10 + i || grabbed == 10 + i) g.fill(px - 4, py - 4, px + w + 2, py + (int) (Widgets.H * wsc) + 3, grabbed == 10 + i ? 0x80FFD166 : 0x609146FF);
+            if (wsc == 1.0F) {
+                Widgets.draw(g, mc, i, px, py, true);
+            } else {
+                g.pose().pushMatrix();
+                g.pose().scale(wsc, wsc);
+                Widgets.draw(g, mc, i, Math.round(px / wsc), Math.round(py / wsc), true);
+                g.pose().popMatrix();
+            }
+        }
+
         String t = grabbed >= 0 ? "Move the mouse, then click to drop it here"
-                : "Click the stats block or the chat to pick it up   |   arrow keys nudge   |   ESC: done";
+                : "Click the stats block, chat or a viewer box to pick it up   |   arrow keys nudge   |   ESC: done";
         g.fill(0, height - 20, width, height, 0xF00A0A14);
         Ui.text(g, font, t, (width - Ui.w(font, t)) / 2, height - 14, grabbed >= 0 ? 0xFFFFD166 : 0xFF9A9AB0);
     }
@@ -92,7 +121,16 @@ public class TwLayoutScreen extends Screen {
         if (grabbed >= 0) {
             grabbed = -1;
             TwCfg.save();
+            Widgets.save();
             return true;
+        }
+        for (int i = Widgets.N - 1; i >= 0; i--) {
+            if (overWidget(i, mx, my)) {
+                selected = grabbed = 10 + i;
+                dx = (int) mx - wx(i);
+                dy = (int) my - wy(i);
+                return true;
+            }
         }
         if (TwCfg.showStats && overStats(mx, my)) {
             selected = grabbed = 0;
@@ -123,7 +161,11 @@ public class TwLayoutScreen extends Screen {
                 }
             }
             if (ddx != 0 || ddy != 0) {
-                if (selected == 0) {
+                if (selected >= 10) {
+                    int wi = selected - 10;
+                    Widgets.x[wi] = Math.max(0, Math.min(0.9, Widgets.x[wi] + ddx / width));
+                    Widgets.y[wi] = Math.max(0, Math.min(maxY(), Widgets.y[wi] + ddy / height));
+                } else if (selected == 0) {
                     TwCfg.statsX = Math.max(0, Math.min(0.9, TwCfg.statsX + ddx / width));
                     TwCfg.statsY = Math.max(0, Math.min(maxY(), TwCfg.statsY + ddy / height));
                 } else {
@@ -131,6 +173,7 @@ public class TwLayoutScreen extends Screen {
                     TwCfg.chatY = Math.max(0, Math.min(maxY(), TwCfg.chatY + ddy / height));
                 }
                 TwCfg.save();
+                Widgets.save();
                 return true;
             }
         }
@@ -140,6 +183,7 @@ public class TwLayoutScreen extends Screen {
     @Override
     public void onClose() {
         TwCfg.save();
+        Widgets.save();
         super.onClose();
     }
 }

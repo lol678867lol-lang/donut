@@ -131,6 +131,41 @@ public class TwMenuScreen extends Screen {
 
     public TwMenuScreen() {
         super(Component.literal("TwitchHUD"));
+        rows.add(header("Mystery box challenge", 0xFFFFD166));
+        rows.add(toggle("Show the mystery box price on screen", () -> BoxChallenge.enabled, v -> {
+            BoxChallenge.enabled = v;
+            BoxChallenge.save();
+        }));
+        rows.add(toggle("Price goes up when I /pay exactly the price", () -> BoxChallenge.auto, v -> {
+            BoxChallenge.auto = v;
+            BoxChallenge.save();
+        }));
+        rows.add(action("Next price  (price + step)", "+", BoxChallenge::next));
+        rows.add(action("Previous price", "-", BoxChallenge::prev));
+        rows.add(action("Back to the start price", "reset", BoxChallenge::reset));
+        rows.add(action("  type the current price", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Mystery box price now",
+                () -> BoxChallenge.price, v -> {
+                    BoxChallenge.price = v;
+                    BoxChallenge.changed(false);
+                }, PayFx::fmt))));
+        rows.add(action("  type the step (how much more each box)", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Step per box",
+                () -> BoxChallenge.step, v -> {
+                    BoxChallenge.step = v;
+                    BoxChallenge.save();
+                }, PayFx::fmt))));
+        rows.add(action("  type the start price", "type", () -> Minecraft.getInstance().setScreen(new NumberScreen(this, "Start price",
+                () -> BoxChallenge.start, v -> {
+                    BoxChallenge.start = v;
+                    BoxChallenge.save();
+                }, PayFx::fmt))));
+        rows.add(header("Movable boxes  (move them with the layout button)", 0xFFFFD166));
+        for (int wi = 0; wi < Widgets.N; wi++) {
+            final int k = wi;
+            rows.add(toggle(Widgets.NAMES[wi], () -> Widgets.on[k], v -> {
+                Widgets.on[k] = v;
+                Widgets.save();
+            }));
+        }
         rows.add(header("Stream mode"));
         rows.add(toggle("STREAM MODE: no YT/Kick chat or alerts, only numbers", () -> TwCfg.streamMode, v -> TwCfg.streamMode = v));
         rows.add(toggle("Switch on automatically when Twitch goes live", () -> TwCfg.autoStream, v -> TwCfg.autoStream = v));

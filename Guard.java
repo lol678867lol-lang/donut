@@ -54,6 +54,7 @@ final class Guard {
         boolean ok = check(cmd);
         if (ok) {
             record(cmd);
+            BoxChallenge.onCommand(cmd);
             lastCmd = cmd.trim().toLowerCase(java.util.Locale.ROOT);
             lastCmdAt = System.currentTimeMillis();
         }

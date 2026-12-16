@@ -91,7 +91,7 @@ public final class TwitchHud {
     }
 
     static boolean viewersLine(boolean preview) {
-        return (TwCfg.enabled && TwCfg.showViewers) || (ytShown(preview) && YtCfg.showViewers) || (TwCfg.streamMode && extraViewers(preview));
+        return TwCfg.enabled && TwCfg.showViewers;
     }
 
     static int statsLines(boolean preview) {
@@ -164,11 +164,10 @@ public final class TwitchHud {
         boolean live = preview || TwApi.live;
         String l1 = TwCfg.enabled ? (live ? "LIVE" : "OFFLINE") : "";
         boolean yt = ytShown(preview);
-        boolean vTw = (TwCfg.enabled && TwCfg.showViewers), vYt = yt && YtCfg.showViewers;
+        boolean vTw = (TwCfg.enabled && TwCfg.showViewers), vYt = false;
         String l2 = vTw ? "Viewers: " + (preview ? "123" : num(viewersShown())) : "Viewers";
         String l2b = vYt ? "  |  YT " + (preview ? "45" : num(YtApi.viewers)) : "";
         String l1b = yt ? (TwCfg.enabled ? "  |  YT " : "YT ") + (preview || YtApi.live ? "LIVE" : "OFFLINE") : "";
-        if (TwCfg.streamMode && viewersLine(preview)) l2 = "Viewers: " + (preview ? "198" : num(totalViewers()));
         boolean subsOn = subsLine(preview);
         boolean kickF = kickFLine(preview);
         String lkf = "Followers 2: " + (preview ? "800" : num(KickApi.followers));
@@ -194,7 +193,6 @@ public final class TwitchHud {
         if (kickF) w = Math.max(w, Ui.hw(f, lkf));
         boolean kick = kickShown(preview);
         String lk = "Kick " + (preview || KickApi.live ? "LIVE" : "OFFLINE")
-                + (KickCfg.showViewers ? "  " + (preview ? "30" : num(KickApi.viewers)) + " viewers" : "")
                 + (KickCfg.showFollowers ? "  " + (preview ? "800" : num(KickApi.followers)) + " followers" : "");
         if (kick) w = Math.max(w, Ui.hw(f, lk));
         if (TwCfg.enabled && TwCfg.showFollowerList) {
@@ -228,7 +226,7 @@ public final class TwitchHud {
             yy += 10;
         }
         if (kickF) {
-            Ui.htext(g, f, lkf, x + 4, yy, 0xFFFFFFFF);
+            Ui.htext(g, f, lkf, x + 4, yy, KickCfg.GREEN);
             yy += 10;
         }
         if (kick) {
@@ -339,6 +337,7 @@ public final class TwitchHud {
         if (TwCfg.showStats && (TwCfg.enabled || ytShown(false) || kickShown(false) || subsLine(false) || kickFLine(false))) drawStatsScaled(g, mc, (int) (TwCfg.statsX * W), (int) (TwCfg.statsY * H), false);
         if ((TwCfg.enabled && TwCfg.showChat) || (YtCfg.enabled && YtCfg.showChat) || (KickCfg.enabled && KickCfg.showChat)) drawChatScaled(g, mc, (int) (TwCfg.chatX * W), (int) (TwCfg.chatY * H), false);
         TwFx.hud(g, mc);
+        Widgets.drawAll(g, mc, W, H);
         if (TwCfg.streamMode && TwCfg.msgDots) drawDots(g, W);
     }
 
@@ -405,6 +404,8 @@ public final class TwitchHud {
         TwBot.load();
         YtCfg.load();
         KickCfg.load();
+        Widgets.load();
+        BoxChallenge.load();
         reconnect();
 
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -472,6 +473,7 @@ public final class TwitchHud {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> TwHelp.register(dispatcher));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> YtHelp.register(dispatcher));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> KickHelp.register(dispatcher));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> BoxChallenge.register(dispatcher));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("twitchhud", "overlay"),
